@@ -46,7 +46,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 ## 6. Provider routing
 
 - [x] Fail over between two simulators
-- [ ] Test throttling, circuit recovery, partial output and late usage
+- [x] Check Groq and Gemini request and response formats with synthetic events
+- [x] Test throttling, circuit recovery, partial output and late usage
 - [ ] Verify live Groq to Gemini failover with separate holds
 
 ## 7. Agent and refunds

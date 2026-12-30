@@ -21,6 +21,8 @@ Open <http://127.0.0.1:5173> and send “What is your return policy?” The resp
 
 ## Run the Compose stack
 
+See [provider routing](docs/learning/routing.md) for the two-gateway failure exercise, recovery probes and late billing receipts. Paid dispatch remains disabled.
+
 Open the [FAQ lab](http://127.0.0.1:4210/support) in one tab. Ask the default question twice within a minute to see a streamed answer and a cache hit. Use synthetic data only. The [FAQ walkthrough](docs/learning/faq.md) explains privacy, cancellation and the 50-reader test.
 
 See the [Phase 3 walkthrough](docs/learning/tenant-access.md) for a temporary demo key, chat example and role checks. The [BYOK API](docs/learning/tenant-access.md#why-hash-one-key-and-encrypt-the-other) stores encrypted Groq and Gemini credentials for owners. Use synthetic credentials here. Chat still uses mocks.

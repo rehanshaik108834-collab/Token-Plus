@@ -9,7 +9,7 @@ Four complete phases (2 through 5), three partial phases and three pending. See 
 | 3 | [Complete · Tenant access](learning/tenant-access.md#sign-in-to-the-local-console) | Local Keycloak and Chrome verified |
 | 4 | [Complete · Spending and traffic](learning/spending.md) | Simulated rates verified under contention |
 | 5 | [Complete · FAQ chatbot](learning/faq.md) | 50 readers across two gateways verified with a simulator |
-| 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
+| 6 | [Partial · Local routing verified](learning/routing.md) | Live Groq to Gemini switch deferred |
 | 7 | Pending | Refund recovery |
 | 8 | Pending | Confirmed text draft |
 | 9 | React inspector and workspace console | Usage, alerts, approvals and traces |
@@ -46,6 +46,12 @@ Four complete phases (2 through 5), three partial phases and three pending. See 
 - [Unit tests](../backend/tests/faq.test.ts) cover split placeholders and a stalled socket double. Chrome exercised Stop, repeat and private requests at both slow and normal simulator speeds.
 - The local regression run for phases 2–4 included migration replay, worker recovery, SQL permissions, tenant access, cleanup, login and spending. In the budget race, six holds reserved ₹48, fourteen requests were denied and ₹18 settled.
 
+## Phase 6 evidence
+
+- Two gateways shared throttling and recovery state. The [routing tests](../backend/tests/routing.integration.ts) verified one recovery permit among 16 contenders, tenant isolation, stale result rejection and no switch after partial output.
+- After a primary timeout the user saw only the backup response. The worker settled the backup's ₹3 and a late ₹2 receipt from the primary. The final simulated balance showed ₹5 spent and no remaining hold.
+- [Offline protocol tests](../backend/tests/contracts.test.ts) used synthetic Groq and Gemini events. No paid request was made. Live account eligibility, pricing and failover remain open in phases 1 and 6.
+
 ## Next milestone
 
-Phase 6 covers throttling, circuit recovery, partial output and late usage. Paid providers remain disabled pending live account and pricing checks.
+Phase 7 covers agent permissions, approvals and refund recovery. Paid dispatch remains disabled.

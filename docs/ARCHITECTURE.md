@@ -1,6 +1,6 @@
 # Token Plus architecture
 
-A React inspector sends a support question to the Express gateway. The gateway validates the shared schema and streams events from Mock A. Before output starts it may switch once to Mock B. The client requires a completion marker.
+A React inspector sends a support question to the Express gateway. The gateway validates the shared schema and streams events from Mock A. Before output starts it may switch once to Mock B. The client requires a completion marker. The Compose gateways share a [circuit breaker](learning/routing.md) for each organization and simulator. A provider on cooldown is skipped before reservation.
 
 The settlement worker runs independently. It claims reported usage in PostgreSQL and converts a hold into spending. The Compose gateway authenticates project keys, checks shared traffic limits and reserves funds before dispatch. See [spending and recovery](learning/spending.md). The standalone loopback inspector has no billing or authentication.
 
