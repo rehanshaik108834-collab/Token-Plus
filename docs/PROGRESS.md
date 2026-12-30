@@ -1,13 +1,13 @@
 # Progress
 
-Two complete phases (2 and 3), five partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
+Three complete phases (2 through 4), four partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
 | 3 | [Complete · Tenant access](learning/tenant-access.md#sign-in-to-the-local-console) | Local Keycloak and Chrome verified |
-| 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
+| 4 | [Complete · Spending and traffic](learning/spending.md) | Simulated rates verified under contention |
 | 5 | Sample FAQ | Safe merging |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
 | 7 | Pending | Refund recovery |
@@ -33,6 +33,13 @@ Two complete phases (2 and 3), five partial phases and three pending. See the [r
 - 8cd267d tested authenticated encryption and tenant binding. a49a453 isolated vault material from the worker. 2d4db50 verified [owner credential operations](learning/tenant-access.md#why-hash-one-key-and-encrypt-the-other) using synthetic Groq and Gemini keys. bddb88b tested request logs and preserved the prior ciphertext when a write returned 503. No live credential was validated.
 - bef86b7 verified membership discovery with a read-only SQL role. 1ff4f0b imported the local Keycloak realm. a4f14ee and 68b08f9 verified [two real browser sessions](../scripts/check-login.mjs), PKCE, invitations, project grants and removal, application keys, synthetic provider credentials and logout. Hosted identity deployment remains a release concern.
 
+## Phase 4 evidence
+
+- 219265c and 46b576b added tenant-scoped metering, separate primary and backup reservations, and evidence-based review.
+- 7c77c19 verified six calls and fourteen denials under a ₹50 cap. Before any reply ₹48 was held. After six receipts ₹18 was spent. Timeout, partial output, two outages and duplicate resolution checks passed.
+- 4d80235 tested shared request, token and concurrency limits across gateway processes.
+- 765ee05 verified owner cap editing, developer chat and a second denial through the [browser exercise](../scripts/check-login.mjs). All charges use test prices.
+
 ## Next milestone
 
-Phase 4 connects each gateway attempt to a budget reservation and tests competing gateways against one cap. Live provider verification and gateway accounting remain prerequisites for paid calls.
+Phase 5 covers safe FAQ sharing, masking and slow clients. Paid providers remain disabled pending live account and pricing checks.

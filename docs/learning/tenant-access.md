@@ -83,12 +83,12 @@ Why check roles if the database filters by organization? Two users inside the sa
 
 ## Why give each process its own database login?
 
-Imagine a bug in a request handler tries to raise a customer's spending limit. An Express role check helps decide whether the person has permission. PostgreSQL separately checks whether the gateway process itself may change that column. At this checkpoint the gateway has no accounting privileges, so PostgreSQL rejects the update even if the handler makes a mistake.
+Imagine a bug in a request handler tries to raise a customer's spending limit. An Express role check helps decide whether the person has permission. PostgreSQL separately checks whether the gateway process itself may change that column. The gateway login needs an explicit tenant transaction. Owner authorization controls cap edits in Express. PostgreSQL prevents reducing the cap below committed funds and restricts direct changes to spent totals.
 
 | Process | Allowed in local Compose | Example denial |
 |---|---|---|
 | Migration job | Administer the database over a local socket and provision logins | The admin role cannot log in over the Compose network |
-| Gateway | Switch to tp_access in a scoped transaction for tenant tables | Read accounting records or create a table |
+| Gateway | Switch to tp_access in a scoped transaction for tenant tables | Directly change spent totals or create a table |
 | Worker | Invoke settlement and expired demo cleanup functions | Read virtual keys, change actual usage or increase a cap |
 
 The [settlement migration](../../backend/migrations/006_scoped_settlement.sql) removes direct table permissions from the worker. The [Compose configuration](../../compose.yaml) mounts the database admin socket into the migration job. Each runtime gets a separate read-only password volume. Replaying migrations reuses the generated credentials. Keep the socket and volumes private.
@@ -102,7 +102,7 @@ docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test ba
 
 A denied statement must return PostgreSQL error 42501. A broken connection or an unrelated query error fails the test.
 
-Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement uses synthetic accounting records. Production still needs gateway accounting and managed secrets. The standalone inspector on port 4100 uses mocks without authentication.
+Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement uses synthetic accounting records. Production still needs verified live pricing and managed secrets. The standalone inspector on port 4100 uses mocks without authentication.
 
 ## Why separate expiry from cleanup?
 
@@ -120,7 +120,7 @@ The [batch test](../../backend/tests/expiry.test.ts) expects counts of 100, 1 an
 
 Imagine two stores ask the same question through projects with the same UUID. A Redis key based on the prompt or project alone could let one store consume the other's allowance.
 
-The [chat limiter](../../backend/src/access/traffic.ts) counts validated chat requests under `tp:v1:chat:<organization UUID>:<project UUID>`. Both IDs come from the authenticated key's database record. All keys for one project share the counter. A Redis script increments it and starts a 60-second expiry on the first request. The local default allows 60 requests per window. The next request gets 429. If the check fails, chat returns 503 before contacting a provider. This is a request counter. It stores no prompts or answers. Demo creation still uses its own IP limit because the visitor has no organization yet.
+The [chat limiter](../../backend/src/access/traffic.ts) counts validated chat requests under `tp:v2:chat:{<organization UUID>:<project UUID>}`. Both IDs come from the authenticated key's database record. All keys for one project share the counter. A Redis script increments it and starts a 60-second expiry on the first request. The local default allows 60 requests per window. The next request gets 429. If the check fails, chat returns 503 before contacting a provider. The [traffic limiter](spending.md#traffic-limits) also checks token and stream limits. It stores no prompts or answers. Demo creation still uses its own IP limit because the visitor has no organization yet.
 
 The [integration test](../../backend/tests/members.integration.ts) uses a limit of one. Two concurrent requests in A receive one success and one denial. A second key for A cannot borrow B's allowance by sending different organization and project headers. B still succeeds with the same project ID and question. Disconnecting the test client verifies the Redis failure path.
 
@@ -131,7 +131,7 @@ For accounting, a budget belongs to an organization and project together. An att
 | A | Same ID | Same ID | 8 | 3 | 0 | 3 |
 | B | Same ID | Same ID | 8 | 6 | 0 | 6 |
 
-The [recovery test](../../scripts/check-stack.mjs) seeds these amounts while the worker is stopped. The [budget test](../../tests/budgets.test.ts) also verifies B's hold stays unchanged until its own usage arrives. The gateway still uses simulated providers. Charging actual chat attempts and isolating any future response cache require separate tests.
+The [recovery test](../../scripts/check-stack.mjs) seeds these amounts while the worker is stopped. The [budget test](../../tests/budgets.test.ts) also verifies B's hold stays unchanged until its own usage arrives. The gateway still uses simulated providers. The [two-gateway exercise](spending.md) verifies per-attempt charging. Future response caching will need separate isolation checks.
 
 ## Why hash one key and encrypt the other?
 

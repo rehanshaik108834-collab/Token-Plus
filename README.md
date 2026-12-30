@@ -33,7 +33,7 @@ docker compose ps
 
 Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availability and Redis connectivity. The migration job applies pending SQL and provisions [separate database logins](docs/learning/tenant-access.md#why-give-each-process-its-own-database-login) before exiting. Only the migration job shares the database admin socket. Keep the credential volumes private. Stop the stack with `docker compose down` to retain the database volume.
 
-Compose chat allows 60 requests per project per 60-second window. All project keys share that allowance. See [tenant isolation](docs/learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) for the Redis and settlement tests.
+Compose chat enforces a default simulated ₹50 lifetime project budget, 60 requests and 6,000 simulated token units per 60 seconds, and 20 concurrent streams. See [the two-gateway budget exercise](docs/learning/spending.md). All project keys share that allowance. See [tenant isolation](docs/learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) for the Redis and settlement tests.
 
 **Upgrading a prototype database**. Migration 006 requires empty legacy budgets and attempts because those rows have no organization identifier. A nonempty prototype will stop the migration and roll back. Preserve the data and map ownership before upgrading, or use a fresh isolated development database.
 

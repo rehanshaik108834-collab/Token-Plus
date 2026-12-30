@@ -32,10 +32,10 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 ## 4. Spending and traffic
 
 - [x] Verify basic holds and duplicate settlement in PGlite
-- [ ] Reserve for each gateway attempt and reconcile missing usage
-- [ ] Test two gateways competing for ₹50 with 20 requests at ₹8 each
+- [x] Reserve for each gateway attempt and reconcile missing usage
+- [x] Test two gateways competing for ₹50 with 20 requests at ₹8 each
 - [x] Enforce a shared Redis request counter per project
-- [ ] Verify limits across multiple gateways and enforce token and concurrency limits
+- [x] Verify limits across multiple gateways and enforce token and concurrency limits
 
 ## 5. FAQ chatbot
 
@@ -64,7 +64,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 
 - [x] Show request IDs and simulated provider paths
 - [x] Connect workspace creation, invitations, developer assignments and key management
-- [ ] Connect usage, alerts, traces and approvals
+- [x] Show project balances, cap editing and missing receipt review
+- [ ] Connect usage history, alerts, traces and approvals
 - [ ] Test isolated public demos with no live access
 
 ## 10. Release
