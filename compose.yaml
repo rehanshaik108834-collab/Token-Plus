@@ -58,6 +58,7 @@ services:
     environment:
       DATABASE_URL: postgres://tp_gateway@db:5432/tokenplus
       TP_LOCAL_SERVICE: gateway
+      TP_VAULT_KEY_FILE: /run/tp/gateway/vault.key
       HOST: "0.0.0.0"
       REDIS_URL: redis://redis:6379
       OIDC_ISSUER: "${OIDC_ISSUER:-}"

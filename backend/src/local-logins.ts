@@ -24,6 +24,18 @@ export async function provisionLocalLogins(connectionString:string){
   const client=new pg.Client({connectionString})
   await client.connect()
   try {
+    // Never silently regenerate a lost key while credentials depend on it.
+    const file='/run/tp/gateway/vault.key'
+    try {
+      await readFile(file)
+    } catch(error){
+      if((error as NodeJS.ErrnoException).code!=='ENOENT') throw error
+      const stored=await client.query('SELECT 1 FROM provider_secrets LIMIT 1')
+      if(stored.rowCount) throw Error('Restore the gateway vault key before starting')
+      try { await writeFile(file,randomBytes(32),{flag:'wx',mode:0o600}) }
+      catch(e){ if((e as NodeJS.ErrnoException).code!=='EEXIST') throw e }
+    }
+    if((await readFile(file)).length!==32) throw Error('Invalid local vault key')
     for(const service of ['gateway','worker']){
       const role='tp_'+service
       const file='/run/tp/'+service+'/pgpass'

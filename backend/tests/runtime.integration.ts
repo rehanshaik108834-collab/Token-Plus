@@ -1,3 +1,5 @@
+import {loadVault} from '../src/access/vault.ts'
+import {access} from 'node:fs/promises'
 import {runtimeConnection} from '../src/local-logins.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,6 +24,11 @@ test('runtime database boundary', async t=>{
   if(service==='gateway'){
     await denied('SELECT public.settle_next_attempt()')
     await denied('SELECT public.purge_expired_demos()')
+    const vault=await loadVault(process.env.TP_VAULT_KEY_FILE)
+    assert.ok(vault)
+    const org=randomUUID()
+    const saved=vault.seal(org,'groq','test-only')
+    assert.equal((await loadVault(process.env.TP_VAULT_KEY_FILE))?.open(org,'groq',saved),'test-only')
     await denied('SET ROLE tp_worker')
     await denied('SELECT * FROM attempts')
     await scoped(db,randomUUID(),async client=>{
@@ -30,6 +37,9 @@ test('runtime database boundary', async t=>{
     await assert.rejects(scoped(db,randomUUID(),client=>client.query('SELECT * FROM attempts')),{code:'42501'})
     await denied('SELECT * FROM projects')
   } else {
+    assert.equal(process.env.TP_VAULT_KEY_FILE,undefined)
+    await assert.rejects(access('/run/tp/gateway/vault.key'),{code:'ENOENT'})
+    await denied('SELECT ciphertext FROM provider_secrets')
     await denied('DELETE FROM organizations WHERE false')
     await denied('SET ROLE tp_expiry')
     await denied('SET ROLE tp_access')
