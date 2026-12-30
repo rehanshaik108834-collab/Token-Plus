@@ -15,3 +15,9 @@ button:disabled{opacity:.6}
 article{min-height:65px;margin:16px 0;border-bottom:1px solid #d0dcdc;padding-bottom:18px}
 code{color:#567582}
 section+p{font-size:14px}
+.lab .choices{display:flex;flex-wrap:wrap;gap:8px}
+.lab .choices button{background:#e0efeb;color:#005b4d;text-align:left;font-size:14px;padding:9px 14px}
+.lab .choices button:hover{background:#cce6de}
+.lab article{overflow-wrap:anywhere;white-space:pre-wrap}
+.lab header small{text-align:right}
+.lab button:focus-visible{outline:3px solid #5176aa;outline-offset:3px}

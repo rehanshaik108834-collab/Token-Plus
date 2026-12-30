@@ -55,4 +55,6 @@ function App(){
 const root=createRoot(document.getElementById('root')!)
 if(location.pathname==='/console'){
   void import('./console.tsx').then(({Console})=>root.render(<Console/>))
+}else if(location.pathname==='/support'){
+  void import('./support.tsx').then(({Support})=>root.render(<Support/>))
 }else root.render(<App/>)

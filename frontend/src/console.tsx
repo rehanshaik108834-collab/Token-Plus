@@ -101,6 +101,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
   const [invite,setInvite]=useState('')
   const [secret,setSecret]=useState('')
   const [notice,setNotice]=useState('')
+  const [sharing,setSharing]=useState<boolean>()
   const [providers,setProviders]=useState<string[]>([])
   const base='organizations/'+m.org
   const owner=m.role==='owner'
@@ -118,6 +119,8 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
   }
   async function loadKeys(id:string){
     choose(id);setSecret('');setKeys([]);setNotice('')
+    setSharing(undefined)
+    if(id&&owner) setSharing((await api(base+'/projects/'+id+'/faq')).enabled)
     if(id&&manage) setKeys(await api(base+'/projects/'+id+'/keys'))
   }
   React.useEffect(()=>{void run(()=>refresh())},[])
@@ -137,6 +140,14 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
       {owner&&<form onSubmit={submit(async f=>{const result=await api(base+'/projects',{name:f.get('name')});await refresh(result.id)})}>
         <label>New project<input name="name" required maxLength={80}/></label><button>Create project</button>
       </form>}
+      {owner&&project&&sharing!==undefined&&<div>
+        <h3>Public FAQ sharing</h3>
+        <p>{sharing?'Enabled · Only approved questions can share answers.':'Disabled · All questions go directly to the simulator.'}</p>
+        <button onClick={()=>run(async()=>{
+          const state=await api(path+'/faq',{enabled:!sharing},'PUT')
+          setSharing(state.enabled)
+        })}>{sharing?'Disable sharing':'Enable sharing'}</button>
+      </div>}
       {manage&&project&&<>
         <h3>Application keys</h3>
         {keys.map(k=><div className="keyrow" key={k.id}><code>{k.id} · expires {new Date(k.expiresAt).toLocaleDateString()}</code>

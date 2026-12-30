@@ -49,6 +49,21 @@ async function signOut(page){
   await page.locator('#username').waitFor()
 }
 try {
+  const lab=await browser.newPage()
+  await lab.goto(new URL('/support',consoleUrl).href)
+  for(const result of ['New public answer','Cached answer']){
+    await lab.getByText('Ask question →').click()
+    await lab.getByText(result,{exact:true}).waitFor()
+    await lab.getByText('Complete',{exact:true}).waitFor()
+    assert.match(await lab.locator('article').innerText(),/30 days/)
+  }
+  await lab.getByLabel('Your question').fill('Track order #1234')
+  await lab.getByText('Ask question →').click()
+  await lab.getByText('Private request',{exact:true}).waitFor()
+  await lab.getByText('Stop response').click()
+  await lab.getByText('Stopped',{exact:true}).waitFor()
+  await lab.close()
+  console.log('FAQ lab stream, cache replay, private request and cancellation passed')
   const owner=await login('owner')
   const dev=await login('developer')
   await owner.getByLabel('New organization').fill(name)
@@ -59,6 +74,9 @@ try {
   await owner.getByLabel('New project').fill('Support')
   await owner.getByText('Create project',{exact:true}).click()
   await owner.getByText('Issue key',{exact:true}).waitFor()
+  await owner.getByText('Disable sharing',{exact:true}).click()
+  await owner.getByText('Enable sharing',{exact:true}).click()
+  await owner.getByText('Disable sharing',{exact:true}).waitFor()
   await owner.getByLabel('New cap in rupees').fill('8')
   await owner.getByText('Update cap',{exact:true}).click()
   await owner.locator('[data-testid=budget-cap]',{hasText:'₹8'}).waitFor()
