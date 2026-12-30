@@ -1,0 +1,24 @@
+import express from 'express'
+import { setTimeout as delay } from 'node:timers/promises'
+
+export function simulator(name: string, latency = 40) {
+  const app = express()
+  app.use(express.json({limit:'16kb'}))
+  app.post('/chat', async (req, res) => {
+    if (req.body.fault === 'busy') return void res.sendStatus(429)
+    const question = req.body.messages[0].content
+    const answer = /return|refund/i.test(question)
+      ? 'You can return an unused item within 30 days. Open Orders and select Request return.'
+      : 'Select an order in Orders to track a delivery or request a return.'
+    res.set('Content-Type','text/event-stream')
+    for (const word of answer.match(/\S+\s*/g) ?? []) {
+      if (res.destroyed) return
+      res.write('data: '+JSON.stringify({provider:name, text:word})+'\n\n')
+      if (req.body.fault === 'interrupt') return void res.end()
+      await delay(latency)
+    }
+    res.end('data: [DONE]\n\n')
+  })
+  return app
+}
+
