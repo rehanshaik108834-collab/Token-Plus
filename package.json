@@ -4,7 +4,7 @@
   "packageManager": "pnpm@11.2.2",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts backend/tests/*.test.ts",
     "gateway": "tsx backend/src/server.ts",
     "worker": "tsx backend/src/worker.ts",
     "mock": "tsx services/mock-provider/src/server.ts"
