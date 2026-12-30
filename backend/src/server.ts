@@ -1,4 +1,5 @@
 import { gateway } from './app.ts'
+import { configuredVerifier } from './access/identity.ts'
 import pg from 'pg'
 import { createClient } from 'redis'
 
@@ -15,7 +16,7 @@ async function ready(){
   return !redis || (redis.isReady && await redis.ping()==='PONG')
 }
 const app=gateway([env.MOCK_A??'http://127.0.0.1:4101',env.MOCK_B??'http://127.0.0.1:4102'],
-  Number(env.DEADLINE_MS??5000),ready)
+  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
 const server=app.listen(Number(env.PORT??4100),env.HOST??'127.0.0.1')
 function shutdown(){
   if(draining) return

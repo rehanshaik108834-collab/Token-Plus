@@ -1,10 +1,11 @@
 import express from 'express'
 import { chat } from '@tp/contracts'
 import { randomUUID } from 'node:crypto'
+import { management, Denied, type Access } from './access/routes.ts'
 import { once } from 'node:events'
 
 // Local simulator transport only. No provider credentials are accepted.
-export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true) {
+export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access) {
   const app = express()
   app.disable('x-powered-by')
   app.use((req,res,next)=>{
@@ -21,6 +22,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     res.status(ok?200:503).json({ready:ok})
   })
   app.use(express.json({limit:'16kb'}))
+  if(access) app.use('/v1',management(access))
   app.get('/health', (_,res) => {res.json({status:'ok', mode:'simulation'})})
   app.post('/v1/chat/completions', async (req,res) => {
     const id=res.get('X-Request-ID')
@@ -59,6 +61,10 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
   })
   const errors:express.ErrorRequestHandler=(err,_,res,next)=>{
     if(res.headersSent) return next(err)
+    if(err instanceof Denied) {
+      res.status(err.status).json({id:res.get('X-Request-ID'),error:err.message})
+      return
+    }
     const status=err.status===413?413:err.status===400?400:500
     res.status(status).json({id:res.get('X-Request-ID'),error:status===500?'internal_error':status===413?'body_too_large':'invalid_request'})
   }

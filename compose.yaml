@@ -48,6 +48,10 @@ services:
       <<: *db
       HOST: "0.0.0.0"
       REDIS_URL: redis://redis:6379
+      OIDC_ISSUER: "${OIDC_ISSUER:-}"
+      OIDC_AUDIENCE: "${OIDC_AUDIENCE:-}"
+      OIDC_JWKS_URL: "${OIDC_JWKS_URL:-}"
+      OWNER_SUBJECT: "${OWNER_SUBJECT:-}"
       MOCK_A: http://mock-a:4101
       MOCK_B: http://mock-b:4101
       DEADLINE_MS: "${DEADLINE_MS:-5000}"
