@@ -23,7 +23,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Issue, rotate and revoke project keys and reject expired demo sessions
 - [x] Limit developer project visibility and key operations to owner assignments
 - [x] Verify removal and active key inventory without exposing secrets
-- [ ] Verify live identity integration
+- [x] Verify browser sign-in, organization roles and sign-out with a running local Keycloak server
 - [x] Separate Compose runtime credentials and restrict migration access to the admin socket
 - [x] Remove expired demos automatically and verify concurrent cleanup and restart
 - [x] Verify SQL connection reuse, per-project Redis counters and settlement jobs with identical IDs
@@ -63,7 +63,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 ## 9. Console and demo
 
 - [x] Show request IDs and simulated provider paths
-- [ ] Connect project settings, usage, alerts, traces and approvals
+- [x] Connect workspace creation, invitations, developer assignments and key management
+- [ ] Connect usage, alerts, traces and approvals
 - [ ] Test isolated public demos with no live access
 
 ## 10. Release

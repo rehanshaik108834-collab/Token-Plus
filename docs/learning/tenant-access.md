@@ -23,9 +23,38 @@ Invoke-RestMethod -Method Post -Uri "$api/chat/completions" -Headers $headers -C
 
 Expect a simulated answer. Repeat the last line without `-Headers $headers` to see HTTP 401. After 15 minutes the original header also yields 401.
 
+## Sign in to the local console
+
+Run `docker compose -f compose.yaml -f compose.identity.yaml up -d --build --wait` from the repository root. Keycloak may need another two minutes to import its realm. Check [discovery](http://127.0.0.1:4280/realms/token-plus/.well-known/openid-configuration), then open [the console](http://127.0.0.1:4210/console). Use these exact loopback addresses. The redirect URI and issuer are fixed for this test.
+
+| Test identity | Password | Starting access |
+|---|---|---|
+| owner | `Local-owner-only!` | Can create organizations |
+| developer | `Local-developer-only!` | No memberships until invited |
+
+These public fixtures are exclusively for synthetic data on a trusted local machine. Keep the development realm off public networks. Do not use personal credentials or real provider keys.
+
+1. Sign in as owner. Create an organization and project.
+2. Open a separate private browser session as developer and copy the account ID.
+3. As owner, invite that account ID with the developer role. Share the organization ID and one-time invitation token with the developer.
+4. Accept in the developer session. The organization appears with no projects. As owner, grant the developer access to the selected project. Use **Refresh projects** in the developer window. Issue an application key.
+5. Remove project access and refresh again. The project disappears. Rotate or revoke any application keys that should no longer be trusted. Sign out of both sessions.
+
+With Chrome installed, `node scripts/check-login.mjs` runs the [browser exercise](../../scripts/check-login.mjs) and removes its temporary organization. Stop the local stack with `docker compose -f compose.yaml -f compose.identity.yaml down` to retain database and vault volumes.
+
+### What happens during sign-in?
+
+The [Keycloak browser adapter](https://www.keycloak.org/securing-apps/javascript-adapter) directs the user to the identity server. The password goes to Keycloak. The browser obtains an authorization code and exchanges it using a temporary PKCE verifier. S256 binds the code exchange to the browser that started the login. The adapter keeps access and refresh tokens in memory.
+
+Express verifies the signed access token against the realm's public keys and checks the issuer, API audience, lifetime, bearer type and console client. GET /v1/me uses the verified issuer and subject to look up memberships in PostgreSQL under a read-only role. An organization role comes from the database. A username alone grants no project permissions.
+
+Sign-out ends the browser's Keycloak session. Previously issued access tokens can remain valid until expiry, set to five minutes in the local realm. Reloading the console clears in-memory tokens. Sign in again to resume an existing provider session.
+
+This is real OpenID Connect running locally. Hosted deployment needs HTTPS, private accounts, registered callback and logout URLs and its own identity configuration. The local HTTP exception is limited to the specific Compose issuer, keys endpoint and audience.
+
 ## Management API
 
-Set OIDC_ISSUER and OIDC_JWKS_URL to trusted HTTPS endpoints, OIDC_AUDIENCE to the API audience and OWNER_SUBJECT to the first owner's subject before starting Compose. Supply a signed RS256 at+jwt bearer access token. Without identity configuration management returns 503. There is no browser login yet.
+Set OIDC_ISSUER and OIDC_JWKS_URL to trusted HTTPS endpoints, OIDC_AUDIENCE to the API audience and OWNER_SUBJECT to the first owner's subject before starting Compose. Supply a signed RS256 at+jwt bearer access token. Without identity configuration management returns 503. The optional Compose identity configuration above uses a dedicated Keycloak token profile.
 
 | Method and path under /v1 | Input |
 |---|---|
@@ -38,7 +67,7 @@ Set OIDC_ISSUER and OIDC_JWKS_URL to trusted HTTPS endpoints, OIDC_AUDIENCE to t
 | POST /organizations/{org}/projects/{project}/keys | Empty object. Save the returned key once. It expires after 30 days |
 | POST /organizations/{org}/projects/{project}/keys/{id}/rotate or /revoke | Empty object |
 
-Run `pnpm check` and `pnpm test`. After building and starting Compose, run `docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/members.integration.ts`. The integration test uses disposable organizations and a test-only identity function. Separate tests verify locally signed tokens. Neither exercises a live identity provider.
+Run `pnpm check` and `pnpm test`. After building and starting Compose, run `docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/members.integration.ts`. The integration test uses disposable organizations and a test-only identity function. Separate tests verify locally signed tokens. The separate Chrome exercise uses the running identity provider.
 
 ## Walk through a developer leaving a project
 

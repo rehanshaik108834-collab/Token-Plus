@@ -1,18 +1,18 @@
 # Progress
 
-One complete phase (2), six partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
+Two complete phases (2 and 3), five partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
-| 3 | [Partial · Tenant access](learning/tenant-access.md) | Live sign-in |
+| 3 | [Complete · Tenant access](learning/tenant-access.md#sign-in-to-the-local-console) | Local Keycloak and Chrome verified |
 | 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
 | 5 | Sample FAQ | Safe merging |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
 | 7 | Pending | Refund recovery |
 | 8 | Pending | Confirmed text draft |
-| 9 | React inspector | Isolated console |
+| 9 | React inspector and workspace console | Usage, alerts, approvals and traces |
 | 10 | Pending | Benchmark and deploy |
 
 ## Phase 2 evidence
@@ -31,8 +31,8 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 - 370b60e verified batches of 100, 1 and 0 with active and permanent tenants preserved. cb4496d verified automatic cleanup on worker restart alongside settlement. 24392c9 tested [overlapping sweeps](../backend/tests/cleanup.integration.ts) on 200 distinct expired fixtures in PostgreSQL.
 - a9b2b22 isolated Redis request counters by authenticated project. 17df776 verified key sharing, ignored client-supplied scope headers and a 503 during a Redis outage. 6da9784 verified [two settlements with identical IDs](learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) through a worker restart. The test amounts were 3 and 6, with both holds released.
 - 8cd267d tested authenticated encryption and tenant binding. a49a453 isolated vault material from the worker. 2d4db50 verified [owner credential operations](learning/tenant-access.md#why-hash-one-key-and-encrypt-the-other) using synthetic Groq and Gemini keys. bddb88b tested request logs and preserved the prior ciphertext when a write returned 503. No live credential was validated.
-- [Integration test](../backend/tests/members.integration.ts) uses a test identity. Live sign-in is unverified.
+- bef86b7 verified membership discovery with a read-only SQL role. 1ff4f0b imported the local Keycloak realm. a4f14ee and 68b08f9 verified [two real browser sessions](../scripts/check-login.mjs), PKCE, invitations, project grants and removal, application keys, synthetic provider credentials and logout. Hosted identity deployment remains a release concern.
 
 ## Next milestone
 
-Verify live sign-in and owner membership through the identity provider. Live provider verification and gateway accounting remain prerequisites for paid calls.
+Phase 4 connects each gateway attempt to a budget reservation and tests competing gateways against one cap. Live provider verification and gateway accounting remain prerequisites for paid calls.
