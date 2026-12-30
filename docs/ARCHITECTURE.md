@@ -5,3 +5,11 @@ A React inspector sends a support question to the Express gateway. The gateway v
 The settlement worker runs independently. It claims reported usage in PostgreSQL and converts a hold into spending. Today the SQL module is exercised separately. The gateway has no authorization or billing enforcement yet. Keep it local.
 
 See [process boundaries](decisions/001-processes.md) and the [integration review](integration-review.md).
+
+## Local runtime
+
+Compose builds one Node image for the Express gateway, settlement worker, schema migration job and two mock instances. PostgreSQL 17 stores holds and usage. Redis 7 participates in readiness checks. The current simulation sends no provider credentials.
+
+Run the migration job before starting workers. It serializes migration runners, records each SQL file's digest and refuses edited migrations. Add a new file for each schema change. Use plain DDL without embedded semicolons. The worker claims one usage report at a time with a row lock and settles it in one statement.
+
+GET /health checks the process. GET /ready checks configured dependencies. POST request logs contain request ID, status and duration. Request bodies stay out of the logs. The gateway stops accepting traffic on shutdown and allows connections up to eight seconds to drain.

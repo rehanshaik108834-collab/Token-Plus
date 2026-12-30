@@ -15,6 +15,33 @@ node scripts/demo.mjs
 
 Open <http://127.0.0.1:5173> and send “What is your return policy?” The response streams through Express on port 4100 from Mock A on port 4101. Stop the demo with Ctrl+C and run `node scripts/demo.mjs --backup-only`. Send again to see the fallback to Mock B on port 4102.
 
+## Run the Phase 2 stack
+
+Use Docker Desktop or Docker Engine with Compose. This development stack uses private database ports and disposable local credentials. The gateway listens on 127.0.0.1:4210. The Vite demo above runs separately.
+
+```sh
+docker compose build gateway
+docker compose up -d --wait
+docker compose ps
+```
+
+Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availability and Redis connectivity. The migration job exits after applying pending SQL. Stop the stack with `docker compose down` to retain the database volume.
+
+### Recovery exercise
+
+Use an isolated stack. This test restarts its worker and seeds a synthetic hold and usage report. In PowerShell run the following from the repository root after building the image.
+
+```powershell
+$env:MOCK_DELAY='600'
+$env:DEADLINE_MS='40000'
+docker compose up -d --wait
+node scripts/check-stack.mjs
+Remove-Item Env:MOCK_DELAY, Env:DEADLINE_MS
+docker compose up -d --wait
+```
+
+The test checks migration replay, a Redis ping, error responses, the first streamed event, a completion marker and final balances. It does not prove that live chat traffic is metered.
+
 ## Verify
 
 ```sh
@@ -40,4 +67,4 @@ pnpm --filter @tp/frontend build
 
 ## Next checks
 
-See the [integration review](docs/integration-review.md). Live routing, tenant access, gateway budget wiring, Redis, order approvals, Nutrivo changes, deployment and benchmarks are pending. Never commit provider keys or real customer records.
+See the [integration review](docs/integration-review.md). Live routing, tenant access, gateway budget wiring, Redis rate limiting, order approvals, Nutrivo changes, deployment and benchmarks are pending. Never commit provider keys or real customer records.

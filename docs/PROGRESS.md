@@ -1,11 +1,11 @@
 # Progress
 
-Six partial phases, four pending. See the [roadmap](ROADMAP.md) for task status.
+One complete phase (2), five partial phases and four pending. See the [roadmap](ROADMAP.md) for task status.
 
-| Phase | Evidence at 8c90351 | Remaining check |
+| Phase | Evidence | Remaining check |
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
-| 2 | Local demo, type check and React build | Compose, worker recovery and CI |
+| 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
 | 3 | Pending | Cross-tenant tests |
 | 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
 | 5 | Sample FAQ | Safe merging |
@@ -15,6 +15,12 @@ Six partial phases, four pending. See the [roadmap](ROADMAP.md) for task status.
 | 9 | React inspector | Isolated console |
 | 10 | Pending | Benchmark and deploy |
 
+## Phase 2 evidence
+
+- d45161e and f83cde3 added SQL migrations, worker shutdown, readiness and structured errors.
+- cfb180a and 880d058 brought up PostgreSQL, Redis, both mocks, Express and the independent worker. Replaying migrations preserved an existing hold. The client received data before completion. Restarting the worker during a stream left the response intact and settled one seeded usage report.
+- 9ddac78 passed type checking, both tests, the React build, a fresh Docker build and the [recovery exercise](../scripts/check-stack.mjs) in CI. Both server processes also exited with code zero on local shutdown.
+
 ## Next milestone
 
-Finish the foundation before enabling live traffic. Record the commit, exact check and remaining gaps here at each checkpoint.
+Phase 3 starts with organization membership, virtual keys and access checks. Test the same request under two organizations. Keep access local until isolation works. The separate Phase 1 provider review remains open. Phase 4 must wire actual gateway requests to accounting before any paid traffic.

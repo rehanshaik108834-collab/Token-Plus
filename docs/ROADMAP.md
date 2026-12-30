@@ -10,11 +10,11 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 ## 2. Foundation
 
 - [x] Set up pnpm, strict TypeScript, Express, React and the shared contract
-- [ ] Start PostgreSQL, Redis, two simulators, gateway and worker with Compose
-- [ ] Apply versioned migrations twice without changing data
-- [ ] Add structured errors, request logs, graceful shutdown and readiness
-- [ ] Prove progressive delivery while restarting an independent worker
-- [ ] Run type checks, automated tests and separate builds in CI
+- [x] Start PostgreSQL, Redis, two simulators, gateway and worker with Compose
+- [x] Apply versioned migrations twice without changing data
+- [x] Add structured errors, request logs, graceful shutdown and readiness
+- [x] Prove progressive delivery while restarting an independent worker
+- [x] Run type checks, automated tests and separate builds in CI
 
 ## 3. Tenant access
 
