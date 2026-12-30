@@ -45,9 +45,9 @@ test('two gateway processes share one budget and reserve each fallback independe
   const addr=mock.address()
   assert.ok(addr&&typeof addr!=='string')
   const url='http://127.0.0.1:'+addr.port
-  async function start(deadline:number){
+  async function start(deadline:number,limits='default'){
     const child=fork('backend/tests/gateway.fixture.ts',[],{execArgv:['--import','tsx'],
-      env:{...process.env,MOCK_A:url+'/a',MOCK_B:url+'/b',DEADLINE_MS:String(deadline)}})
+      env:{...process.env,TEST_TRAFFIC:limits,MOCK_A:url+'/a',MOCK_B:url+'/b',DEADLINE_MS:String(deadline)}})
     t.after(()=>{child.kill()})
     return (await once(child,'message',{signal:AbortSignal.timeout(20000)}))[0] as string
   }
@@ -86,6 +86,29 @@ test('two gateway processes share one budget and reserve each fallback independe
   await until(async()=> (await race.budget()).spent===180000)
   assert.equal((await race.budget()).held,0)
   console.log('20 requests, 6 calls, 14 denied, INR 48 held before release, INR 18 settled')
+
+  // Two more gateway processes with tiny limits share the same Redis bucket.
+  const [left,right]=await Promise.all([start(40000,'small'),start(40000,'small')])
+  const limited=await setup(500000)
+  const first=limited.send(left)
+  await until(async()=>held.length===7)
+  const limitReason=async(host:string)=>{
+    const denied=await limited.send(host)
+    assert.equal(denied.status,429)
+    return (await denied.json()).error
+  }
+  assert.equal(await limitReason(right),'project_concurrency_limit')
+  held[6].setHeader('x-simulated-charge','30000').end('data: [DONE]\\n\\n')
+  await (await first).text()
+  mode='normal'
+  await wait(100)
+  const next=await limited.send(right)
+  assert.equal(next.status,200)
+  await next.text()
+  await wait(100)
+  assert.equal(await limitReason(left),'project_token_limit')
+  assert.equal(await limitReason(right),'project_request_limit')
+  assert.equal(primary,8)
 
   mode='timeout'
   const fast=await start(1800)

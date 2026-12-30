@@ -29,15 +29,18 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const id=res.get('X-Request-ID')!
     const parsed = chat.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({error:'invalid_request', id})
+    const end = Date.now()+deadlineMs
     if(access){
-      const allowed=await access.allowChat(res.locals.scope).catch(()=>{
+      const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs).catch(()=>{
         throw new Denied(503,'traffic_check_unavailable')
       })
-      if(!allowed) throw new Denied(429,'project_request_limit')
+      if(typeof allowed==='string') throw new Denied(429,'project_'+allowed+'_limit')
+      const release=()=>void allowed().catch(()=>console.error(JSON.stringify({event:'lease_expiry_pending',id})))
+      if(res.destroyed) return release()
+      res.once('close',release)
     }
     const disconnect = new AbortController()
     res.on('close', () => disconnect.abort())
-    const end = Date.now()+deadlineMs
     for (const [index,url] of providers.entries()) {
       if(end<=Date.now() || disconnect.signal.aborted || res.destroyed) break
       const attempt=access?await admit(access.pool,res.locals.scope,id,index,deadlineMs).catch(()=>{

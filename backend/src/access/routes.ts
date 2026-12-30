@@ -1,5 +1,5 @@
 import type {Vault} from './vault.ts'
-import type {Project} from './traffic.ts'
+import type {chatLimit} from './traffic.ts'
 import {Router, type RequestHandler} from 'express'
 import type pg from 'pg'
 import {randomUUID} from 'node:crypto'
@@ -8,7 +8,7 @@ import {z} from 'zod'
 import {scoped,directory} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; vault?:Vault; allowChat:(scope:Project)=>Promise<boolean>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { pool:pg.Pool; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),

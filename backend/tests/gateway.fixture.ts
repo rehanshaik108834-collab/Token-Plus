@@ -9,7 +9,7 @@ const pool=new pg.Pool(runtimeConnection(env.DATABASE_URL!))
 const redis=createClient({url:env.REDIS_URL,disableOfflineQueue:true})
 await redis.connect()
 const app=gateway([env.MOCK_A!,env.MOCK_B!],Number(env.DEADLINE_MS),async()=>true,{
-  pool,allowChat:chatLimit(redis),verify:async subject=>({issuer:'exercise',subject})
+  pool,allowChat:env.TEST_TRAFFIC==='small'?chatLimit(redis,4,132,1):chatLimit(redis),verify:async subject=>({issuer:'exercise',subject})
 })
 const server=app.listen(0,'127.0.0.1',()=>{
   const address=server.address()
