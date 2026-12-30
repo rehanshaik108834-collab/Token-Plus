@@ -20,7 +20,7 @@ function parse<T>(schema:z.ZodType<T>,input:unknown) {
   if(!result.success) throw new Denied(400,'invalid_request')
   return result.data
 }
-type Context={db:pg.PoolClient;org:string;actor:Identity;body:unknown;params:Record<string,string>}
+type Context={db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
 
 export function management(access:Access){
   const routes=Router()
@@ -34,13 +34,22 @@ export function management(access:Access){
         const params=req.params as Record<string,string>
         const org=params.org===undefined?randomUUID():parse(z.uuid(),params.org)
         const result=await scoped(access.pool,org,async db=>{
+          let role:string|undefined
           if(roles.length){
             const {rows}=await db.query(
               'SELECT role FROM memberships WHERE org_id=$1 AND issuer=$2 AND subject=$3 FOR SHARE',
               [org,actor.issuer,actor.subject])
-            if(!roles.includes(rows[0]?.role)) throw new Denied(403,'forbidden')
+            role=rows[0]?.role
+            if(!role || !roles.includes(role)) throw new Denied(403,'forbidden')
           }
-          return task({db,org,actor,body:req.body,params})
+          // The membership share lock above also blocks assignment changes until commit.
+          if(role==='developer' && params.project!==undefined){
+            const grant=await db.query(`SELECT 1 FROM project_grants WHERE org_id=$1
+              AND project_id=$2 AND issuer=$3 AND subject=$4`,
+              [org,parse(z.uuid(),params.project),actor.issuer,actor.subject])
+            if(!grant.rowCount) throw new Denied(403,'project_forbidden')
+          }
+          return task({db,org,actor,role,body:req.body,params})
         })
         res.json(result)
       } catch(error){ next(error) }
@@ -94,9 +103,36 @@ export function management(access:Access){
     if(!added.rowCount) throw new Denied(409,'already_member')
     return {role:rows[0].role}
   }))
-  routes.get(base+'/projects',action([...developers,'reviewer','auditor'],async({db})=>
-    (await db.query('SELECT id,name FROM projects ORDER BY name')).rows))
-  routes.post(base+'/projects',action(developers,async({db,org,body})=>{
+  routes.get(base+'/projects',action([...developers,'reviewer','auditor'],async({db,org,actor,role})=>{
+    if(role==='developer'){
+      return (await db.query(`SELECT p.id,p.name FROM projects p JOIN project_grants g
+        ON p.org_id=g.org_id AND p.id=g.project_id
+        WHERE g.org_id=$1 AND g.issuer=$2 AND g.subject=$3 ORDER BY p.name`,
+        [org,actor.issuer,actor.subject])).rows
+    }
+    return (await db.query('SELECT id,name FROM projects ORDER BY name')).rows
+  }))
+  const assignments=base+'/projects/:project/developers'
+  routes.post(assignments,action(owner,async({db,org,params,actor,body})=>{
+    const project=parse(z.uuid(),params.project)
+    const {subject,operation}=parse(z.strictObject({
+      subject:invitation.shape.subject,operation:z.enum(['grant','remove'])
+    }),body)
+    const values=[org,project,actor.issuer,subject]
+    // Serialize grants and removals against the developer's in-flight key changes.
+    const target=await db.query(`SELECT 1 FROM projects p JOIN memberships m USING(org_id)
+      WHERE p.org_id=$1 AND p.id=$2 AND m.issuer=$3 AND m.subject=$4
+      AND m.role='developer' FOR UPDATE OF m`,values)
+    if(!target.rowCount) throw new Denied(404,'project_or_developer_missing')
+    if(operation==='remove'){
+      await db.query(`DELETE FROM project_grants WHERE org_id=$1 AND project_id=$2
+        AND issuer=$3 AND subject=$4`,values)
+      return {assigned:false}
+    }
+    await db.query('INSERT INTO project_grants VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',values)
+    return {assigned:true}
+  }))
+  routes.post(base+'/projects',action(owner,async({db,org,body})=>{
     const input=parse(z.strictObject({name}),body)
     const id=randomUUID()
     await db.query('INSERT INTO projects VALUES ($1,$2,$3)',[org,id,input.name])

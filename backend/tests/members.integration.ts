@@ -48,6 +48,31 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const keys=path+'/projects/'+projects[0].id+'/keys'
   await request('reader',keys,{},403)
   await request('admin','/'+created[1]+'/projects/'+projects[0].id+'/keys',{},404)
+  const developer=await request('admin',path+'/invitations',{subject:'dev',role:'developer'})
+  await request('dev',path+'/accept',developer)
+  const other=await request('admin',path+'/projects',{name:'Private'})
+  const assignments=path+'/projects/'+projects[0].id+'/developers'
+  const grant={subject:'dev',operation:'grant'}
+  assert.deepEqual(await request('dev',path+'/projects'),[])
+  await request('dev',path+'/projects',{name:'Unapproved'},403)
+  await request('dev',assignments,grant,403)
+  await request('admin',assignments,{...grant,subject:'reader'},404)
+  await request('admin',assignments,grant)
+  await request('admin',assignments,grant)
+  assert.deepEqual(await request('dev',path+'/projects'),projects)
+  const privateKeys=path+'/projects/'+other.id+'/keys'
+  await request('dev',privateKeys,{},403)
+  const privateKey=await request('admin',privateKeys,{})
+  for(const op of ['rotate','revoke']){
+    await request('dev',privateKeys+'/'+privateKey.id+'/'+op,{},403)
+  }
+  const issued=await request('dev',keys,{})
+  const rotated=await request('dev',keys+'/'+issued.id+'/rotate',{})
+  await request('admin',assignments,{...grant,operation:'remove'})
+  assert.deepEqual(await request('dev',path+'/projects'),[])
+  await request('dev',keys,{},403)
+  await request('dev',keys+'/'+rotated.id+'/rotate',{},403)
+  await request('admin',keys+'/'+rotated.id+'/revoke',{})
   const first=await request('admin',keys,{})
   const check=(key:string)=>authenticate(pool,'Bearer '+key)
   assert.equal((await check(first.key))?.projectId,projects[0].id)
