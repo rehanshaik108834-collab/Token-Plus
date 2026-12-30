@@ -4,14 +4,26 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 
 // Local simulator transport only. No provider credentials are accepted.
-export function gateway(providers: [string, string], deadlineMs = 5000) {
+export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true) {
   const app = express()
   app.disable('x-powered-by')
+  app.use((req,res,next)=>{
+    const id=randomUUID()
+    res.set({'X-Request-ID':id,'Cache-Control':'no-store'})
+    const start=Date.now()
+    if (req.method==='POST') res.once('finish',()=>console.log(JSON.stringify({
+      event:'request',id,status:res.statusCode,durationMs:Date.now()-start
+    })))
+    next()
+  })
+  app.get('/ready',async (_,res)=>{
+    const ok=await ready().catch(()=>false)
+    res.status(ok?200:503).json({ready:ok})
+  })
   app.use(express.json({limit:'16kb'}))
   app.get('/health', (_,res) => {res.json({status:'ok', mode:'simulation'})})
   app.post('/v1/chat/completions', async (req,res) => {
-    const id = randomUUID()
-    res.set({'X-Request-ID':id,'Cache-Control':'no-store'})
+    const id=res.get('X-Request-ID')
     const parsed = chat.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({error:'invalid_request', id})
     const disconnect = new AbortController()
@@ -45,5 +57,11 @@ export function gateway(providers: [string, string], deadlineMs = 5000) {
     }
     if (!res.destroyed) res.status(503).json({error:'providers_unavailable', id})
   })
+  const errors:express.ErrorRequestHandler=(err,_,res,next)=>{
+    if(res.headersSent) return next(err)
+    const status=err.status===413?413:err.status===400?400:500
+    res.status(status).json({id:res.get('X-Request-ID'),error:status===500?'internal_error':status===413?'body_too_large':'invalid_request'})
+  }
+  app.use(errors)
   return app
 }
