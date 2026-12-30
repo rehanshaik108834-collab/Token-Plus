@@ -22,10 +22,11 @@ export async function authenticate(pool:pg.Pool,header?:string){
   const org=key.slice(3,39)
   if(!z.uuid().safeParse(org).success) return
   return scoped(pool,org,async db=>{
-    const {rows}=await db.query(`SELECT k.project_id,k.id,o.demo_until FROM virtual_keys k
+    const {rows}=await db.query(`SELECT k.project_id,k.id,o.demo_until,p.faq_version,p.share_faq FROM virtual_keys k
       JOIN organizations o USING(org_id)
-      WHERE org_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires_at>now()
+      JOIN projects p ON p.org_id=k.org_id AND p.id=k.project_id
+      WHERE k.org_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires_at>now()
       AND (demo_until IS NULL OR demo_until>now())`,[org,digest(key)])
-    if(rows.length) return {org,projectId:rows[0].project_id,keyId:rows[0].id,demo:!!rows[0].demo_until}
+    if(rows.length) return {org,projectId:rows[0].project_id,keyId:rows[0].id,faqVersion:rows[0].faq_version,shareFaq:rows[0].share_faq,demo:!!rows[0].demo_until}
   })
 }

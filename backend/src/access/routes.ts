@@ -1,3 +1,4 @@
+import type {createClient} from 'redis'
 import type {Vault} from './vault.ts'
 import type {chatLimit} from './traffic.ts'
 import {Router, type RequestHandler} from 'express'
@@ -8,7 +9,7 @@ import {z} from 'zod'
 import {scoped,directory} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
@@ -174,6 +175,21 @@ export function management(access:Access){
     await db.query('INSERT INTO projects VALUES ($1,$2,$3)',[org,id,input.name])
     await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000)',[org,id])
     return {id}
+  }))
+  const faq=base+'/projects/:project/faq'
+  routes.get(faq,action(owner,async({db,org,params})=>{
+    const {rows}=await db.query('SELECT share_faq AS enabled,faq_version AS version FROM projects WHERE org_id=$1 AND id=$2',
+      [org,parse(z.uuid(),params.project)])
+    if(!rows.length) throw new Denied(404,'project_missing')
+    return rows[0]
+  }))
+  routes.put(faq,action(owner,async({db,org,params,body})=>{
+    const {enabled}=parse(z.strictObject({enabled:z.boolean()}),body)
+    const {rows}=await db.query(`UPDATE projects SET share_faq=$3,faq_version=gen_random_uuid()
+      WHERE org_id=$1 AND id=$2 RETURNING share_faq AS enabled,faq_version AS version`,
+      [org,parse(z.uuid(),params.project),enabled])
+    if(!rows.length) throw new Denied(404,'project_missing')
+    return rows[0]
   }))
   const budget=base+'/projects/:project/budget'
   routes.get(budget,action([...developers,'auditor'],async({db,org,params})=>{
