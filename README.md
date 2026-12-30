@@ -15,7 +15,9 @@ node scripts/demo.mjs
 
 Open <http://127.0.0.1:5173> and send “What is your return policy?” The response streams through Express on port 4100 from Mock A on port 4101. Stop the demo with Ctrl+C and run `node scripts/demo.mjs --backup-only`. Send again to see the fallback to Mock B on port 4102.
 
-## Run the Phase 2 stack
+## Run the Compose stack
+
+See the [Phase 3 walkthrough](docs/learning/tenant-access.md) for a temporary demo key, chat example and role checks.
 
 Use Docker Desktop or Docker Engine with Compose. This development stack uses private database ports and disposable local credentials. The gateway listens on 127.0.0.1:4210. The Vite demo above runs separately.
 

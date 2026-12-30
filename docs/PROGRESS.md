@@ -1,12 +1,12 @@
 # Progress
 
-One complete phase (2), five partial phases and four pending. See the [roadmap](ROADMAP.md) for task status.
+One complete phase (2), six partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
-| 3 | Pending | Cross-tenant tests |
+| 3 | [Partial · Tenant access](learning/tenant-access.md) | Project grants, live sign-in, Redis and job isolation |
 | 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
 | 5 | Sample FAQ | Safe merging |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
@@ -21,6 +21,13 @@ One complete phase (2), five partial phases and four pending. See the [roadmap](
 - cfb180a and 880d058 brought up PostgreSQL, Redis, both mocks, Express and the independent worker. Replaying migrations preserved an existing hold. The client received data before completion. Restarting the worker during a stream left the response intact and settled one seeded usage report.
 - 9ddac78 passed type checking, both tests, the React build, a fresh Docker build and the [recovery exercise](../scripts/check-stack.mjs) in CI. Both server processes also exited with code zero on local shutdown.
 
+## Phase 3 evidence
+
+- c6046ed verified signed access tokens using local keys. 122f094 tested restricted SQL reads and writes on a reused connection after commit and rollback.
+- f195185 verified recipient checks, invitation replay rejection and auditor restrictions in PostgreSQL. e0351ec tested project key digests, cross-organization denial, rotation and revocation.
+- 07201e3 verified expired and revoked keys return 401. The Compose recovery exercise streamed a simulated answer with a fresh demo key through a worker restart. The accounting fixture remains separate from chat.
+- [Integration test](../backend/tests/members.integration.ts) uses a test identity. Live sign-in is unverified.
+
 ## Next milestone
 
-Phase 3 starts with organization membership, virtual keys and access checks. Test the same request under two organizations. Keep access local until isolation works. The separate Phase 1 provider review remains open. Phase 4 must wire actual gateway requests to accounting before any paid traffic.
+Limit developers to assigned projects, separate runtime database permissions, clean up expired demos and prove isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.
