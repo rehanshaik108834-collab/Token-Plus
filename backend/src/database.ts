@@ -1,20 +1,12 @@
 import { PGlite } from '@electric-sql/pglite'
-import pg from 'pg'
+import { migrate } from './migrate.ts'
 
 export interface DB {
   query(sql:string, params?:unknown[]):Promise<{rows:any[]}>
 }
-export async function database(url?:string){
-  const db:DB=url?new pg.Pool({connectionString:url}):new PGlite()
-  await db.query(`CREATE TABLE IF NOT EXISTS budgets(
-    project text PRIMARY KEY, cap int NOT NULL CHECK(cap>=0),
-    held int NOT NULL DEFAULT 0 CHECK(held>=0),
-    spent int NOT NULL DEFAULT 0 CHECK(spent>=0),
-    CHECK(held+spent<=cap))`)
-  await db.query(`CREATE TABLE IF NOT EXISTS attempts(
-    id uuid PRIMARY KEY, project text REFERENCES budgets NOT NULL,
-    maximum int NOT NULL CHECK(maximum>0), actual int CHECK(actual BETWEEN 0 AND maximum),
-    processed boolean NOT NULL DEFAULT false)`)
+export async function database(){
+  const db=new PGlite()
+  await migrate(db)
   return db
 }
 

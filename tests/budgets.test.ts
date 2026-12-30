@@ -19,5 +19,5 @@ test('holds never exceed the cap and duplicate usage settles once',async()=>{
   assert.equal(await settleNext(db),false)
   assert.deepEqual(await totals(),{held:40,spent:3})
   assert.equal(await reserve(db,'demo',randomUUID(),8),false)
-  await (db as any).close()
+  await db.close()
 })
