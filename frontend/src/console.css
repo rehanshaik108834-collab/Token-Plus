@@ -1,0 +1,16 @@
+.console{max-width:780px}
+.console fieldset{padding:0;border:none;min-width:0}
+.console .welcome{margin:12vh auto 0;max-width:530px}
+.console .welcome h1{margin:10px 0}
+.console .hint{margin-top:18px;font-size:14px}
+.console select{display:block;box-sizing:border-box;width:100%;padding:13px;border:1px solid #aabfc2;border-radius:8px;font:inherit;color:inherit;background:white;margin:8px 0 16px}
+.console .panel{background:white;border:1px solid #d0dcdc;border-radius:14px;padding:24px;margin:16px 0}
+.console .panel form{padding:18px 0 0;border:0;border-top:1px solid #d0dcdc;border-radius:0}
+.console h2{letter-spacing:-.03em;margin:0 0 12px;overflow-wrap:anywhere}
+.console code{display:block;margin:6px 0 18px}
+.console .quiet{background:none;color:#006858;font-size:15px}
+.console .keyrow{display:flex;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.console .keyrow code{margin:0 auto 0 0}
+.console .result{background:#e7f6ef;margin-top:15px;padding:14px;border-radius:9px}
+.console [role=alert]{position:sticky;top:10px;background:#fff3ea;color:#9d3923;padding:12px}
+@media(max-width:540px){.console header small{display:none}.console .panel,.console form{padding:16px}}

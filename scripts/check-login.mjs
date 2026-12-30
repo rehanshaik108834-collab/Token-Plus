@@ -1,0 +1,85 @@
+// Run against the loopback-only test realm. Never use personal credentials here.
+import {chromium} from 'playwright'
+import {randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+
+const realm=JSON.parse(readFileSync(new URL('../backend/local/token-plus-realm.json',import.meta.url),'utf8'))
+const consoleUrl='http://127.0.0.1:4210/console'
+const browser=await chromium.launch({channel:'chrome',headless:true})
+let organization
+const name='oidc-test-'+randomUUID()
+async function login(user){
+  const account=realm.users.find(u=>u.username===user)
+  const page=await browser.newPage()
+  page.setDefaultTimeout(20000)
+  page.on('pageerror',e=>console.log('Page error',e.name,e.message.slice(0,100)))
+  page.on('response',r=>{
+    if(r.status()>=400) console.log(r.status(),new URL(r.url()).pathname)
+  })
+  await page.goto(consoleUrl)
+  await page.getByText('Sign in with Keycloak',{exact:false}).click()
+  await page.locator('#username').waitFor()
+  const auth=new URL(page.url())
+  assert.equal(auth.origin,'http://127.0.0.1:4280')
+  assert.equal(auth.searchParams.get('code_challenge_method'),'S256')
+  assert.equal(auth.searchParams.get('response_type'),'code')
+  await page.locator('#username').fill(user)
+  await page.locator('#password').fill(account.credentials[0].value)
+  await page.locator('#kc-login').click()
+  await page.getByTestId('subject').or(page.getByRole('alert')).first().waitFor()
+  const alert=page.getByRole('alert')
+  if(await alert.count()) throw Error((await alert.first().innerText()).slice(0,150))
+  assert.equal(await page.getByTestId('subject').textContent(),account.id)
+  assert.equal(page.url(),consoleUrl)
+  console.log('Signed in',user)
+  return page
+}
+async function signOut(page){
+  await page.getByText('Sign out',{exact:true}).click()
+  await page.getByText('Sign in with Keycloak',{exact:false}).click()
+  await page.locator('#username').waitFor()
+}
+try {
+  const owner=await login('owner')
+  const dev=await login('developer')
+  await owner.getByLabel('New organization').fill(name)
+  await owner.getByText('Create organization',{exact:true}).click()
+  await owner.getByRole('heading',{name,exact:true}).waitFor()
+  organization=await owner.getByTestId('org').innerText()
+  assert.match(organization,/^[a-f0-9-]{36}$/)
+  await owner.getByLabel('New project').fill('Support')
+  await owner.getByText('Create project',{exact:true}).click()
+  await owner.getByText('Issue key',{exact:true}).waitFor()
+  const subject=await dev.getByTestId('subject').innerText()
+  await owner.getByLabel('Recipient account ID').fill(subject)
+  await owner.getByText('Create invitation',{exact:true}).click()
+  const invite=await owner.getByTestId('invite').innerText()
+  await dev.getByLabel('Organization ID',{exact:true}).fill(organization)
+  await dev.getByLabel('Invitation token').fill(invite)
+  await dev.getByText('Accept invitation',{exact:true}).click()
+  await dev.getByText('No projects available.').waitFor()
+  assert.equal(await dev.getByText('Create project').count(),0)
+  await owner.getByLabel('Developer account ID').fill(subject)
+  await owner.getByText('Update access',{exact:true}).click()
+  await owner.getByText('Project access updated.').waitFor()
+  await signOut(dev)
+  const again=await login('developer')
+  await again.getByRole('heading',{name,exact:true}).waitFor()
+  await again.getByText('Issue key',{exact:true}).click()
+  await again.getByTestId('secret').waitFor()
+  assert.equal(await again.getByText('Provider credentials').count(),0)
+  await owner.getByLabel('groq · Empty').fill('synthetic-browser-key')
+  await owner.getByText('Save groq',{exact:true}).click()
+  await owner.getByLabel('groq · Stored').waitFor()
+  await signOut(owner)
+  await signOut(again)
+  console.log('Invitation, assignment, key issuance, owner credential storage and logout passed')
+} finally {
+  await browser.close()
+  if(organization && /^[a-f0-9-]{36}$/.test(organization)){
+    execFileSync('docker',['compose','exec','-T','db','psql','-U','demo','-d','tokenplus','-v','ON_ERROR_STOP=1','-c',
+      "DELETE FROM organizations WHERE org_id='"+organization+"' AND name='"+name+"'"])
+  }
+}

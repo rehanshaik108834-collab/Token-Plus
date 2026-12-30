@@ -52,4 +52,7 @@ function App(){
     <p>To test failover, stop Mock A and send again. No live model or billing is connected.</p>
   </main>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+const root=createRoot(document.getElementById('root')!)
+if(location.pathname==='/console'){
+  void import('./console.tsx').then(({Console})=>root.render(<Console/>))
+}else root.render(<App/>)
