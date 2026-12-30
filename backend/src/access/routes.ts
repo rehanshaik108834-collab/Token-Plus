@@ -175,6 +175,43 @@ export function management(access:Access){
     await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000)',[org,id])
     return {id}
   }))
+  const budget=base+'/projects/:project/budget'
+  routes.get(budget,action([...developers,'auditor'],async({db,org,params})=>{
+    const project=parse(z.uuid(),params.project)
+    const {rows}=await db.query(`SELECT cap,held,spent,cap-held-spent AS available
+      FROM budgets WHERE org_id=$1 AND project=$2`,[org,project])
+    if(!rows.length) throw new Denied(404,'budget_missing')
+    const pending=await db.query(`SELECT id,request_id AS "requestId",provider,maximum,created_at AS "createdAt"
+      FROM attempts WHERE org_id=$1 AND project=$2 AND actual IS NULL AND review_after<=now()
+      ORDER BY review_after LIMIT 50`,[org,project])
+    return {...rows[0],unitsPerINR:10000,pending:pending.rows}
+  }))
+  routes.put(budget,action(owner,async({db,org,params,body})=>{
+    const project=parse(z.uuid(),params.project)
+    const {cap}=parse(z.strictObject({cap:z.number().int().min(0).max(2_000_000_000)}),body)
+    const result=await db.query(`UPDATE budgets SET cap=$3 WHERE org_id=$1 AND project=$2
+      AND spent+held<=$3`,[org,project,cap])
+    if(!result.rowCount) throw new Denied(409,'cap_unavailable')
+    return {cap}
+  }))
+  routes.post(budget+'/attempts/:attempt/resolve',action(owner,async({db,org,actor,params,body})=>{
+    const project=parse(z.uuid(),params.project)
+    const attempt=parse(z.uuid(),params.attempt)
+    const {actual,evidence}=parse(z.strictObject({
+      actual:z.number().int().min(0).max(80000),
+      evidence:z.string().trim().min(1).max(120).regex(/^[a-zA-Z0-9._:-]+$/)
+    }),body)
+    const changed=await db.query(`UPDATE attempts SET actual=$4,evidence=$5,resolved_by=$6
+      WHERE org_id=$1 AND project=$2 AND id=$3 AND review_after<=now()
+      AND actual IS NULL AND maximum>=$4`,
+      [org,project,attempt,actual,evidence,JSON.stringify([actor.issuer,actor.subject])])
+    if(!changed.rowCount){
+      const repeat=await db.query(`SELECT 1 FROM attempts WHERE org_id=$1 AND project=$2
+        AND id=$3 AND actual=$4 AND evidence=$5`,[org,project,attempt,actual,evidence])
+      if(!repeat.rowCount) throw new Denied(409,'resolution_conflict')
+    }
+    return {recorded:true}
+  }))
   const keys=base+'/projects/:project/keys'
   routes.get(keys,action(developers,async({db,org,params})=>{
     const project=parse(z.uuid(),params.project)

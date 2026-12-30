@@ -122,9 +122,16 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000) ON CONFLICT DO NOTHING',[org,projectId])
     return (await issue(db,org,projectId))!.key
   })))
+  const budget=path+'/projects/'+projectId+'/budget'
+  await request('reader',budget,{cap:0},403,'PUT')
+  await request('admin',budget,{cap:500000},200,'PUT')
   const responses=await Promise.all([chat(a),chat(a)])
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,429])
   await Promise.all(responses.map(r=>r.text()))
+  const state=await request('admin',budget)
+  assert.equal(state.cap,500000)
+  assert.ok(state.spent===30000||state.held===80000)
+  await request('admin',budget,{cap:1},409,'PUT')
   const extra=await request('admin',keys,{})
   const blocked=await chat(extra.key,{'X-Org-ID':created[1],'X-Project-ID':other.id})
   assert.equal(blocked.status,429)

@@ -5,6 +5,8 @@ export function simulator(name: string, latency = 40) {
   const app = express()
   app.use(express.json({limit:'16kb'}))
   app.post('/chat', async (req, res) => {
+    const attempt=req.get('X-Attempt-ID')
+    if(attempt) res.set({'X-Attempt-ID':attempt,'X-Simulated-Charge':req.body.fault==='busy'?'0':'30000'})
     if (req.body.fault === 'busy') return void res.sendStatus(429)
     const question = req.body.messages[0].content
     const answer = /return|refund/i.test(question)

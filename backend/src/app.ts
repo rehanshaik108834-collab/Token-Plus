@@ -1,3 +1,4 @@
+import {admit} from './meter.ts'
 import express from 'express'
 import { chat } from '@tp/contracts'
 import { randomUUID } from 'node:crypto'
@@ -25,7 +26,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
   if(access) app.use('/v1',management(access))
   app.get('/health', (_,res) => {res.json({status:'ok', mode:'simulation'})})
   app.post('/v1/chat/completions', async (req,res) => {
-    const id=res.get('X-Request-ID')
+    const id=res.get('X-Request-ID')!
     const parsed = chat.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({error:'invalid_request', id})
     if(access){
@@ -38,14 +39,26 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     res.on('close', () => disconnect.abort())
     const end = Date.now()+deadlineMs
     for (const [index,url] of providers.entries()) {
-      const remaining = end-Date.now()
-      if (remaining <= 0 || disconnect.signal.aborted) break
+      if(end<=Date.now() || disconnect.signal.aborted || res.destroyed) break
+      const attempt=access?await admit(access.pool,res.locals.scope,id,index,deadlineMs).catch(()=>{
+        throw new Denied(503,'reservation_unavailable')
+      }):undefined
+      if(access&&!attempt) throw new Denied(402,'budget_exhausted')
+      const remaining=end-Date.now()
+      if(remaining<=0 || disconnect.signal.aborted || res.destroyed){
+        await attempt?.cancelBeforeDispatch()
+        break
+      }
       const timeout = AbortSignal.timeout(index ? remaining : Math.ceil(remaining/2))
       const signal = AbortSignal.any([timeout,disconnect.signal])
       try {
         const upstream = await fetch(url+'/chat',{
-          method:'POST', headers:{'Content-Type':'application/json'},
+          method:'POST', headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
           body:JSON.stringify(parsed.data),signal,redirect:'error'
+        })
+        // Only a matching simulator receipt is evidence. A broken connection is not free.
+        await attempt?.confirm(upstream.headers).catch(()=>{
+          console.error(JSON.stringify({event:'usage_pending',id}))
         })
         if (!upstream.ok || !upstream.body) {
           await upstream.body?.cancel()
