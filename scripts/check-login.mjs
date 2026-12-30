@@ -59,6 +59,9 @@ try {
   await owner.getByLabel('New project').fill('Support')
   await owner.getByText('Create project',{exact:true}).click()
   await owner.getByText('Issue key',{exact:true}).waitFor()
+  await owner.getByLabel('New cap in rupees').fill('8')
+  await owner.getByText('Update cap',{exact:true}).click()
+  await owner.locator('[data-testid=budget-cap]',{hasText:'₹8'}).waitFor()
   const subject=await dev.getByTestId('subject').innerText()
   await owner.getByLabel('Recipient account ID').fill(subject)
   await owner.getByText('Create invitation',{exact:true}).click()
@@ -78,6 +81,23 @@ try {
   await again.getByRole('heading',{name,exact:true}).waitFor()
   await again.getByText('Issue key',{exact:true}).click()
   await again.getByTestId('secret').waitFor()
+  assert.equal(await again.getByText('Update cap').count(),0)
+  const key=await again.getByTestId('secret').innerText()
+  const chat=()=>fetch(new URL('/v1/chat/completions',consoleUrl),{
+    method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Return policy?'}]})})
+  const answer=await chat()
+  assert.equal(answer.status,200)
+  assert.match(await answer.text(),/\[DONE\]/)
+  assert.equal((await chat()).status,402)
+  for(let i=0;i<15;i++){
+    await owner.getByText('Refresh budget').click()
+    await new Promise(resolve=>setTimeout(resolve,250))
+    if(await owner.getByTestId('budget-spent').innerText()==='₹3') break
+  }
+  assert.equal(await owner.getByTestId('budget-available').innerText(),'₹5')
+  assert.equal(await owner.getByTestId('budget-held').innerText(),'₹0')
+  console.log('Browser cap INR 8, developer chat settled INR 3, next attempt denied')
   assert.equal(await again.getByText('Provider credentials').count(),0)
   await owner.getByLabel('Developer account ID').fill(subject)
   await owner.getByLabel('Permission').selectOption('remove')

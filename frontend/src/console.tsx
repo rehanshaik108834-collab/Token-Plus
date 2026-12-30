@@ -147,6 +147,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
         {secret&&<div className="result">Save this key now<code data-testid="secret">{secret}</code><button className="quiet" onClick={()=>setSecret('')}>Hide key</button></div>}
       </>}
     </div>
+    {project&&(manage||m.role==='auditor')&&<Budget key={project} path={path+'/budget'} owner={owner} run={run} submit={submit}/>}
     {owner&&<>
       <form onSubmit={submit(async f=>{
         setInvite('')
@@ -179,4 +180,56 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
       </div>
     </>}
   </>
+}
+
+type Balance={cap:number;held:number;spent:number;available:number;pending:{
+  id:string;provider:string;maximum:number;requestId:string;createdAt:string
+}[]}
+const money=(units:number)=>'₹'+(units/10000).toLocaleString('en-IN',{maximumFractionDigits:4})
+const units=(amount:FormDataEntryValue|null)=>Math.round(Number(amount)*10000)
+
+function Budget({path,owner,run,submit}:{path:string;owner:boolean;run:(task:()=>Promise<void>)=>Promise<void>;submit:Submit}){
+  const [balance,setBalance]=useState<Balance>()
+  const [error,setError]=useState('')
+  async function reload(){
+    const value=await api(path)
+    setBalance(value)
+    setError('')
+  }
+  React.useEffect(()=>{void reload().catch(()=>setError('Could not load budget.'))},[path])
+  return <div className="panel">
+    <div className="bar"><h2>Project budget</h2><button className="quiet" onClick={()=>run(reload)}>Refresh budget</button></div>
+    <p>Simulated INR · Lifetime cap</p>
+    {error&&<p role="alert">{error}</p>}
+    {balance&&<>
+      <dl className="balances">
+        {(['cap','held','spent','available'] as const).map(k=><div key={k}>
+          <dt>{k}</dt><dd data-testid={'budget-'+k}>{money(balance[k])}</dd>
+        </div>)}
+      </dl>
+      {owner&&<form onSubmit={submit(async f=>{
+        await api(path,{cap:units(f.get('amount'))},'PUT')
+        await reload()
+      })}>
+        <label>New cap in rupees<input name="amount" required type="number" step="0.0001" min="0" max="200000"/></label>
+        <button>Update cap</button>
+      </form>}
+      {balance.pending.length>0&&<><h3>Missing usage reports</h3>
+        <p>These holds remain reserved. Confirm charges only with a provider receipt.</p></>}
+      {balance.pending.map(a=><div key={a.id}>
+        <strong>{a.provider} · {money(a.maximum)} held</strong>
+        <code>Request {a.requestId} · {new Date(a.createdAt).toLocaleString()}</code>
+        {owner&&<form onSubmit={submit(async f=>{
+          const actual=units(f.get('amount'))
+          if(!confirm('Record a final charge of '+money(actual)+' for this attempt?')) return
+          await api(path+'/attempts/'+a.id+'/resolve',{actual,evidence:f.get('receipt')})
+          await reload()
+        })}>
+          <label>Confirmed rupees<input name="amount" required type="number" min="0" max={a.maximum/10000} step="0.0001"/></label>
+          <label>Provider receipt ID<input name="receipt" required maxLength={120}/></label>
+          <button>Record charge</button>
+        </form>}
+      </div>)}
+    </>}
+  </div>
 }

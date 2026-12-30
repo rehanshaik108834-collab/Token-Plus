@@ -15,3 +15,8 @@
 .console [role=alert]{position:sticky;top:10px;background:#fff3ea;color:#9d3923;padding:12px}
 @media(max-width:540px){.console header small{display:none}.console .panel,.console form{padding:16px}}
 .console .bar{display:flex;justify-content:space-between;align-items:center}
+.balances{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+.balances div{background:#f2f6f5;padding:14px;border-radius:9px}
+.balances dt{text-transform:capitalize;color:#48625f;font-size:14px}
+.balances dd{margin:4px 0 0;font-size:20px;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}
+.balances div:last-child{color:#006858;background:#dff4ec}
