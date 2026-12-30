@@ -1,0 +1,35 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import pg from 'pg'
+import {scoped} from '../src/access/tenant.ts'
+
+test('runtime database boundary', async t=>{
+  const service=process.env.TEST_SERVICE
+  assert.ok(service==='gateway'||service==='worker')
+  const db=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1})
+  t.after(()=>db.end())
+  const result=await db.query(`SELECT current_user AS name, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb
+    FROM pg_roles WHERE rolname=current_user`)
+  assert.deepEqual(result.rows,[{name:'tp_'+service,rolsuper:false,rolbypassrls:false,rolcreaterole:false,rolcreatedb:false}])
+  const denied=async(sql:string)=>assert.rejects(db.query(sql),{code:'42501'})
+  await denied('CREATE TABLE public.runtime_probe(id integer)')
+  await denied('SELECT * FROM schema_versions')
+  await denied('SET ROLE demo')
+  await denied('SELECT digest FROM virtual_keys')
+  await denied('UPDATE budgets SET cap=0 WHERE false')
+  if(service==='gateway'){
+    await denied('SET ROLE tp_worker')
+    await denied('SELECT * FROM attempts')
+    await scoped(db,randomUUID(),async client=>{
+      assert.equal((await client.query('SELECT * FROM projects')).rowCount,0)
+    })
+    await assert.rejects(scoped(db,randomUUID(),client=>client.query('SELECT * FROM attempts')),{code:'42501'})
+    await denied('SELECT * FROM projects')
+  } else {
+    await denied('SET ROLE tp_access')
+    await denied('SET ROLE tp_gateway')
+    await denied('UPDATE attempts SET actual=0 WHERE false')
+    await db.query('UPDATE attempts SET processed=true WHERE false')
+  }
+})

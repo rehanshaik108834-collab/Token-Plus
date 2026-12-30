@@ -24,6 +24,8 @@ jobs:
           docker compose build gateway
           docker compose up -d --wait --wait-timeout 90
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/members.integration.ts
+      - run: docker compose exec -T -e TEST_SERVICE=gateway gateway node --import tsx --test backend/tests/runtime.integration.ts
+      - run: docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test backend/tests/runtime.integration.ts
       - run: node scripts/check-stack.mjs
       - if: failure()
         run: docker compose logs --tail 40
