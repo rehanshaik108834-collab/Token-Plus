@@ -21,6 +21,8 @@ Open <http://127.0.0.1:5173> and send “What is your return policy?” The resp
 
 ## Run the Compose stack
 
+Open the [FAQ lab](http://127.0.0.1:4210/support) in one tab. Ask the default question twice within a minute to see a streamed answer and a cache hit. Use synthetic data only. The [FAQ walkthrough](docs/learning/faq.md) explains privacy, cancellation and the 50-reader test.
+
 See the [Phase 3 walkthrough](docs/learning/tenant-access.md) for a temporary demo key, chat example and role checks. The [BYOK API](docs/learning/tenant-access.md#why-hash-one-key-and-encrypt-the-other) stores encrypted Groq and Gemini credentials for owners. Use synthetic credentials here. Chat still uses mocks.
 
 Use Docker Desktop or Docker Engine with Compose. This development stack uses private database ports and disposable local credentials. The gateway listens on 127.0.0.1:4210. The Vite demo above runs separately.
@@ -33,7 +35,7 @@ docker compose ps
 
 Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availability and Redis connectivity. The migration job applies pending SQL and provisions [separate database logins](docs/learning/tenant-access.md#why-give-each-process-its-own-database-login) before exiting. Only the migration job shares the database admin socket. Keep the credential volumes private. Stop the stack with `docker compose down` to retain the database volume.
 
-Compose chat enforces a default simulated ₹50 lifetime project budget, 60 requests and 6,000 simulated token units per 60 seconds, and 20 concurrent streams. See [the two-gateway budget exercise](docs/learning/spending.md). All project keys share that allowance. See [tenant isolation](docs/learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) for the Redis and settlement tests.
+Compose chat enforces a default simulated ₹50 lifetime project budget, 60 requests and 6,000 simulated token units per 60 seconds, and 20 concurrent upstream streams with up to 60 public FAQ readers. See [the two-gateway budget exercise](docs/learning/spending.md). All project keys share that allowance. See [tenant isolation](docs/learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) for the Redis and settlement tests.
 
 **Upgrading a prototype database**. Migration 006 requires empty legacy budgets and attempts because those rows have no organization identifier. A nonempty prototype will stop the migration and roll back. Preserve the data and map ownership before upgrading, or use a fresh isolated development database.
 

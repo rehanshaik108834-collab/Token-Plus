@@ -40,8 +40,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 ## 5. FAQ chatbot
 
 - [x] Stream sample store answers
-- [ ] Mask configured data and exclude private results from sharing
-- [ ] Merge 50 public requests and handle slow readers and disconnects
+- [x] Mask configured data and exclude private results from sharing
+- [x] Merge 50 public requests and handle slow readers and disconnects
 
 ## 6. Provider routing
 

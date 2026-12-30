@@ -40,7 +40,7 @@ Under `/v1/organizations/{org}/projects/{project}/budget`, GET returns balances 
 
 ## Traffic limits
 
-Each project shares 60 requests and 6,000 simulated token units per 60-second window, plus 20 active streams. The Lua script uses Redis time to prune abandoned leases, and the gateway releases the lease on connection close. Crash recovery relies on expiry at the request deadline plus one second. Rate counters are transient across Redis data loss. Money stays in PostgreSQL.
+Each project shares 60 requests and 6,000 simulated token units per 60-second window, plus 20 concurrent upstream streams. Up to 60 [public FAQ readers](faq.md) may share those streams. Each reader consumes request and token allowance. The Lua script uses Redis time to prune abandoned leases, and the gateway releases the lease on connection close. Crash recovery relies on expiry at the request deadline plus one second. Rate counters are transient across Redis data loss. Money stays in PostgreSQL.
 
 The simulator counts whitespace-delimited words. Each admitted chat consumes twice the input word count plus 64 units, covering two attempts with up to 32 output words each. This conservative allowance stays consumed for the window even if billing admission fails. It measures traffic separately from money.
 

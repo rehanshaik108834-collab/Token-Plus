@@ -1,6 +1,6 @@
 # Progress
 
-Three complete phases (2 through 4), four partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
+Four complete phases (2 through 5), three partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -8,7 +8,7 @@ Three complete phases (2 through 4), four partial phases and three pending. See 
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
 | 3 | [Complete · Tenant access](learning/tenant-access.md#sign-in-to-the-local-console) | Local Keycloak and Chrome verified |
 | 4 | [Complete · Spending and traffic](learning/spending.md) | Simulated rates verified under contention |
-| 5 | Sample FAQ | Safe merging |
+| 5 | [Complete · FAQ chatbot](learning/faq.md) | 50 readers across two gateways verified with a simulator |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
 | 7 | Pending | Refund recovery |
 | 8 | Pending | Confirmed text draft |
@@ -40,6 +40,12 @@ Three complete phases (2 through 4), four partial phases and three pending. See 
 - 4d80235 tested shared request, token and concurrency limits across gateway processes.
 - 765ee05 verified owner cap editing, developer chat and a second denial through the [browser exercise](../scripts/check-login.mjs). All charges use test prices.
 
+## Phase 5 evidence
+
+- The [two-gateway exercise](../backend/tests/faq.integration.ts) served 50 complete answers through one simulator call. The ledger recorded one ₹3 charge. Replay added no charge. Private input, policy changes, tenant boundaries, cancellation and interrupted streams were checked.
+- [Unit tests](../backend/tests/faq.test.ts) cover split placeholders and a stalled socket double. Chrome exercised Stop, repeat and private requests at both slow and normal simulator speeds.
+- The local regression run for phases 2–4 included migration replay, worker recovery, SQL permissions, tenant access, cleanup, login and spending. In the budget race, six holds reserved ₹48, fourteen requests were denied and ₹18 settled.
+
 ## Next milestone
 
-Phase 5 covers safe FAQ sharing, masking and slow clients. Paid providers remain disabled pending live account and pricing checks.
+Phase 6 covers throttling, circuit recovery, partial output and late usage. Paid providers remain disabled pending live account and pricing checks.

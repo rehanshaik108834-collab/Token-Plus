@@ -8,7 +8,7 @@ See [process boundaries](decisions/001-processes.md) and the [integration review
 
 ## Local runtime
 
-Compose builds one Node image for the Express gateway, settlement worker, schema migration job and two mock instances. PostgreSQL 17 stores holds and usage. Redis 7 stores short-lived request counters, token counters and stream leases. The current simulation sends no provider credentials.
+Compose builds one Node image for the Express gateway, settlement worker, schema migration job and two mock instances. PostgreSQL 17 stores holds and usage. Redis 7 stores short-lived request counters, token counters, stream leases and [public FAQ replay data](learning/faq.md). The current simulation sends no provider credentials.
 
 Run the migration job before starting workers. It serializes migration runners, records each SQL file's digest and refuses edited migrations. Add a new file for each schema change. Use plain DDL without embedded semicolons. The worker claims one usage report at a time with a row lock and settles it in one statement.
 
