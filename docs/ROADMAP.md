@@ -24,7 +24,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Limit developer project visibility and key operations to owner assignments
 - [x] Verify removal and active key inventory without exposing secrets
 - [ ] Verify live identity integration
-- [ ] Separate runtime and migration credentials and remove expired demo rows
+- [x] Separate Compose runtime credentials and restrict migration access to the admin socket
+- [ ] Remove expired demo rows automatically
 - [ ] Verify isolation across SQL connections, Redis keys and jobs
 
 ## 4. Spending and traffic

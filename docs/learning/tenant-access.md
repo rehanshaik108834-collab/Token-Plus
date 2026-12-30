@@ -52,4 +52,25 @@ An application key can outlive the person who issued it. After removal, list act
 
 Why check roles if the database filters by organization? Two users inside the same organization can see the same project, but only one might be allowed to rotate its key. The application decides permissions. The database limits which organization's rows can participate.
 
-Keep this stack local. The development connection can assume a privileged role outside scoped transactions. Production still needs separate migration and runtime credentials, tenant boundaries for accounting and jobs, and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.
+## Why give each process its own database login?
+
+Imagine a bug in a request handler tries to raise a customer's spending limit. An Express role check helps decide whether the person has permission. PostgreSQL separately checks whether the gateway process itself may change that column. At this checkpoint the gateway has no accounting privileges, so PostgreSQL rejects the update even if the handler makes a mistake.
+
+| Process | Allowed in local Compose | Example denial |
+|---|---|---|
+| Migration job | Administer the database over a local socket and provision logins | The admin role cannot log in over the Compose network |
+| Gateway | Switch to tp_access in a scoped transaction for tenant tables | Read accounting records or create a table |
+| Worker | Read attempts, mark them processed and update held and spent totals | Read virtual keys, change actual usage or increase a cap |
+
+The [migration](../../backend/migrations/004_runtime_roles.sql) grants only the settlement columns the worker needs. The [Compose configuration](../../compose.yaml) mounts the database admin socket into the migration job. Each runtime gets a separate read-only password volume. Replaying migrations reuses the generated credentials. Keep the socket and volumes private.
+
+To repeat the [permission tests](../../backend/tests/runtime.integration.ts) on a running Compose stack, run both commands.
+
+```sh
+docker compose exec -T -e TEST_SERVICE=gateway gateway node --import tsx --test backend/tests/runtime.integration.ts
+docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test backend/tests/runtime.integration.ts
+```
+
+A denied statement must return PostgreSQL error 42501. A broken connection or an unrelated query error fails the test.
+
+Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement spans the development accounting tables. Production still needs tenant boundaries for accounting and jobs, managed secrets and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.

@@ -27,7 +27,7 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availability and Redis connectivity. The migration job exits after applying pending SQL. Stop the stack with `docker compose down` to retain the database volume.
+Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availability and Redis connectivity. The migration job applies pending SQL and provisions [separate database logins](docs/learning/tenant-access.md#why-give-each-process-its-own-database-login) before exiting. Only the migration job shares the database admin socket. Keep the credential volumes private. Stop the stack with `docker compose down` to retain the database volume.
 
 ### Recovery exercise
 
