@@ -16,7 +16,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   // This identity stub is wired only to the ephemeral test server.
   const redis=createClient({url:process.env.REDIS_URL,disableOfflineQueue:true})
   await redis.connect()
-  t.after(()=>redis.destroy())
+  t.after(()=>{if(redis.isOpen) redis.destroy()})
   const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,{pool,allowChat:chatLimit(redis,1),allowDemo:async()=>true,bootstrap:'admin',
     verify:async subject=>({subject,issuer:'test'})})
   const server=app.listen(0,'127.0.0.1')
@@ -97,8 +97,8 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   await request('admin',keys+'/'+second.id+'/revoke',{})
   assert.equal(await check(second.key),undefined)
   const url='http://127.0.0.1:'+port+'/v1'
-  const chat=async(key:string)=>fetch(url+'/chat/completions',{
-    method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  const chat=async(key:string,headers:Record<string,string>={})=>fetch(url+'/chat/completions',{
+    method:'POST',headers:{...headers,Authorization:'Bearer '+key,'Content-Type':'application/json'},
     body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Hello'}]})})
   assert.equal((await chat(second.key)).status,401)
   // Both organizations use the exact same project UUID and prompt.
@@ -110,14 +110,23 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const responses=await Promise.all([chat(a),chat(a)])
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,429])
   await Promise.all(responses.map(r=>r.text()))
+  const extra=await request('admin',keys,{})
+  const blocked=await chat(extra.key,{'X-Org-ID':created[1],'X-Project-ID':other.id})
+  assert.equal(blocked.status,429)
+  assert.equal((await blocked.json()).error,'project_request_limit')
   const otherChat=await chat(b)
   assert.equal(otherChat.status,200)
   await otherChat.text()
   for(const [i,org] of created.entries()){
     const counter=counterKey({org,projectId})
-    assert.equal(await redis.get(counter),i===0?'2':'1')
+    assert.equal(await redis.get(counter),i===0?'3':'1')
     assert.ok(await redis.ttl(counter)>0)
   }
+  // Disconnect only this test's Redis client. Authenticated traffic must fail closed.
+  redis.destroy()
+  const offline=await chat(b)
+  assert.equal(offline.status,503)
+  assert.equal((await offline.json()).error,'traffic_check_unavailable')
   const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)
