@@ -40,6 +40,16 @@ assert.doesNotMatch(first.value,/DONE/)
 console.log('Received first chunk; stopping worker')
 compose('stop','worker')
 try {
+  const marker='batch-'+randomUUID()
+  const fixtures="FROM organizations WHERE name='"+marker+"' AND demo_until='-infinity'"
+  sql("INSERT INTO organizations SELECT gen_random_uuid(),'"+marker+"','-infinity' FROM generate_series(1,200)")
+  try {
+    compose('run','--rm','--no-deps','worker','node','--import','tsx','--test','backend/tests/cleanup.integration.ts')
+    assert.equal(sql("SELECT count(*) "+fixtures),'0')
+    console.log('Two overlapping worker transactions removed 100 distinct demos each')
+  } finally {
+    sql("DELETE "+fixtures)
+  }
   sql("INSERT INTO organizations VALUES ('"+expired+"','expiry test',now()-interval '1 day')")
   sql("INSERT INTO attempts(id,project,maximum,actual) VALUES ('"+id+"','"+id+"',8,3)")
   assert.equal(totals(),'8|0')
