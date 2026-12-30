@@ -26,14 +26,16 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [ ] Verify live identity integration
 - [x] Separate Compose runtime credentials and restrict migration access to the admin socket
 - [x] Remove expired demos automatically and verify concurrent cleanup and restart
-- [ ] Verify isolation across SQL connections, Redis keys and jobs
+- [x] Verify SQL connection reuse, per-project Redis counters and settlement jobs with identical IDs
+- [ ] Encrypt provider credentials for invited organizations
 
 ## 4. Spending and traffic
 
 - [x] Verify basic holds and duplicate settlement in PGlite
 - [ ] Reserve for each gateway attempt and reconcile missing usage
 - [ ] Test two gateways competing for ₹50 with 20 requests at ₹8 each
-- [ ] Enforce distributed request, token and concurrency limits
+- [x] Enforce a shared Redis request counter per project
+- [ ] Verify limits across multiple gateways and enforce token and concurrency limits
 
 ## 5. FAQ chatbot
 

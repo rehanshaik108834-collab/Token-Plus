@@ -6,7 +6,7 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
-| 3 | [Partial · Tenant access](learning/tenant-access.md) | Live sign-in, Redis and job isolation |
+| 3 | [Partial · Tenant access](learning/tenant-access.md) | Live sign-in and encrypted provider credentials |
 | 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
 | 5 | Sample FAQ | Safe merging |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
@@ -29,8 +29,9 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 - 06ab0ee enforces same-organization project assignments. 64f3f8b verified that unassigned developers cannot see a private project or manage its keys. fc72cc9 confirmed the owner could find and revoke an active key after developer removal without retrieving its secret.
 - be3e0bd restricted runtime privileges. 3f72824 separated local logins. d87a579 added [PostgreSQL permission checks](../backend/tests/runtime.integration.ts) for both containers. e0d4b8e verified explicit password loading. Migration replay and worker recovery passed with separate logins.
 - 370b60e verified batches of 100, 1 and 0 with active and permanent tenants preserved. cb4496d verified automatic cleanup on worker restart alongside settlement. 24392c9 tested [overlapping sweeps](../backend/tests/cleanup.integration.ts) on 200 distinct expired fixtures in PostgreSQL.
+- a9b2b22 isolated Redis request counters by authenticated project. 17df776 verified key sharing, ignored client-supplied scope headers and a 503 during a Redis outage. 6da9784 verified [two settlements with identical IDs](learning/tenant-access.md#what-if-two-organizations-use-the-same-ids) through a worker restart. The test amounts were 3 and 6, with both holds released.
 - [Integration test](../backend/tests/members.integration.ts) uses a test identity. Live sign-in is unverified.
 
 ## Next milestone
 
-Prove tenant isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.
+Protect provider credentials and verify live sign-in. Live provider verification and gateway accounting remain prerequisites for paid calls.

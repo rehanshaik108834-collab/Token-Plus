@@ -60,9 +60,9 @@ Imagine a bug in a request handler tries to raise a customer's spending limit. A
 |---|---|---|
 | Migration job | Administer the database over a local socket and provision logins | The admin role cannot log in over the Compose network |
 | Gateway | Switch to tp_access in a scoped transaction for tenant tables | Read accounting records or create a table |
-| Worker | Read attempts, mark them processed and update held and spent totals | Read virtual keys, change actual usage or increase a cap |
+| Worker | Invoke settlement and expired demo cleanup functions | Read virtual keys, change actual usage or increase a cap |
 
-The [migration](../../backend/migrations/004_runtime_roles.sql) grants only the settlement columns the worker needs. The [Compose configuration](../../compose.yaml) mounts the database admin socket into the migration job. Each runtime gets a separate read-only password volume. Replaying migrations reuses the generated credentials. Keep the socket and volumes private.
+The [settlement migration](../../backend/migrations/006_scoped_settlement.sql) removes direct table permissions from the worker. The [Compose configuration](../../compose.yaml) mounts the database admin socket into the migration job. Each runtime gets a separate read-only password volume. Replaying migrations reuses the generated credentials. Keep the socket and volumes private.
 
 To repeat the [permission tests](../../backend/tests/runtime.integration.ts) on a running Compose stack, run both commands.
 
@@ -73,7 +73,7 @@ docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test ba
 
 A denied statement must return PostgreSQL error 42501. A broken connection or an unrelated query error fails the test.
 
-Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement spans the development accounting tables. Production still needs tenant boundaries for accounting and jobs, managed secrets and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.
+Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement uses synthetic accounting records. Production still needs gateway accounting, managed secrets and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.
 
 ## Why separate expiry from cleanup?
 
@@ -86,3 +86,20 @@ At 10:00 a visitor starts a 15-minute demo. At 10:15 the gateway rejects new cal
 5. **Idempotency**. Repeating a completed cleanup leaves the same surviving data if no additional demos have expired. This makes retry safe after a lost response.
 
 The [batch test](../../backend/tests/expiry.test.ts) expects counts of 100, 1 and 0 for 101 expired demos. The [stack exercise](../../scripts/check-stack.mjs) pauses the scheduler, seeds 200 temporary fixtures and runs [two overlapping transactions](../../backend/tests/cleanup.integration.ts) with worker credentials. It also checks cleanup on restart alongside settlement. Run the recovery exercise only against an isolated local stack.
+
+## What if two organizations use the same IDs?
+
+Imagine two stores ask the same question through projects with the same UUID. A Redis key based on the prompt or project alone could let one store consume the other's allowance.
+
+The [chat limiter](../../backend/src/access/traffic.ts) counts validated chat requests under `tp:v1:chat:<organization UUID>:<project UUID>`. Both IDs come from the authenticated key's database record. All keys for one project share the counter. A Redis script increments it and starts a 60-second expiry on the first request. The local default allows 60 requests per window. The next request gets 429. If the check fails, chat returns 503 before contacting a provider. This is a request counter. It stores no prompts or answers. Demo creation still uses its own IP limit because the visitor has no organization yet.
+
+The [integration test](../../backend/tests/members.integration.ts) uses a limit of one. Two concurrent requests in A receive one success and one denial. A second key for A cannot borrow B's allowance by sending different organization and project headers. B still succeeds with the same project ID and question. Disconnecting the test client verifies the Redis failure path.
+
+For accounting, a budget belongs to an organization and project together. An attempt adds a third ID. The [settlement function](../../backend/migrations/006_scoped_settlement.sql) locks one ready attempt, marks that exact row processed and updates only its matching budget in one statement. The worker gets a boolean result. It cannot supply a destination project or directly modify the tables.
+
+| Organization | Project | Attempt | Initial hold | Actual | Final held | Final spent |
+|---|---|---|---:|---:|---:|---:|
+| A | Same ID | Same ID | 8 | 3 | 0 | 3 |
+| B | Same ID | Same ID | 8 | 6 | 0 | 6 |
+
+The [recovery test](../../scripts/check-stack.mjs) seeds these amounts while the worker is stopped. The [budget test](../../tests/budgets.test.ts) also verifies B's hold stays unchanged until its own usage arrives. The gateway still uses simulated providers. Charging actual chat attempts and isolating any future response cache require separate tests.
