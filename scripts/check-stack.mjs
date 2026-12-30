@@ -1,0 +1,56 @@
+// Run only against the local development stack. This restarts its worker.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const url = 'http://127.0.0.1:' + (process.env.GATEWAY_PORT || '4210')
+function compose(...args) {
+  return execFileSync('docker', ['compose', ...args], {
+    encoding: 'utf8', timeout: 45000
+  }).trim()
+}
+const sql = query => compose('exec','-T','db','psql','-U','demo','-d','tokenplus','-Atq','-v','ON_ERROR_STOP=1','-c',query)
+const id = randomUUID()
+const totals = () => sql("SELECT held, spent FROM budgets WHERE project='"+id+"'")
+const ready = await fetch(url+'/ready')
+assert.equal(ready.status,200)
+assert.equal(compose('exec','-T','redis','redis-cli','ping'),'PONG')
+sql("INSERT INTO budgets(project,cap,held) VALUES ('"+id+"',50,8)")
+compose('exec','-T','gateway','node','--import','tsx','backend/src/setup.ts')
+assert.equal(totals(),'8|0')
+console.log('Migration replay preserved existing data; Redis and gateway ready')
+const post = body => fetch(url+'/v1/chat/completions',{
+  method:'POST',headers:{'content-type':'application/json'},body,
+  signal:AbortSignal.timeout(45000)
+})
+const bad=await post('{')
+assert.equal(bad.status,400)
+assert.equal((await bad.json()).id,bad.headers.get('x-request-id'))
+const response=await post(JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Return policy?'}]}))
+assert.equal(response.status,200)
+const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+const first=await reader.read()
+assert.match(first.value,/Mock A/)
+assert.doesNotMatch(first.value,/DONE/)
+console.log('Received first chunk; stopping worker')
+compose('stop','worker')
+try {
+  sql("INSERT INTO attempts(id,project,maximum,actual) VALUES ('"+id+"','"+id+"',8,3)")
+  assert.equal(totals(),'8|0')
+} finally {
+  compose('start','worker')
+}
+let rest=''
+for (;;) {
+  const {done,value}=await reader.read()
+  if(done) break
+  rest+=value
+}
+assert.match(rest,/\[DONE\]/)
+assert.doesNotMatch(rest,/Mock B/)
+for(let i=0;i<20 && totals()!=='0|3';i++) await delay(500)
+assert.equal(totals(),'0|3')
+assert.equal(sql("SELECT count(*) FROM attempts WHERE id='"+id+"' AND processed"),'1')
+console.log('Stream complete; worker settled one seeded attempt after restart')
+sql("BEGIN; DELETE FROM attempts WHERE id='"+id+"'; DELETE FROM budgets WHERE project='"+id+"'; COMMIT")
