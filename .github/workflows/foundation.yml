@@ -1,0 +1,30 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MOCK_DELAY: '600'
+      DEADLINE_MS: '40000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm@11.2.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm --filter @tp/frontend build
+      - name: Build backend and start test services
+        run: |
+          docker compose build gateway
+          docker compose up -d --wait --wait-timeout 90
+      - run: node scripts/check-stack.mjs
+      - if: failure()
+        run: docker compose logs --tail 40
+      - if: always()
+        run: docker compose down
