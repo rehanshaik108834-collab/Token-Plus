@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { management, Denied, type Access } from './access/routes.ts'
 import { once } from 'node:events'
 
-// Local simulator transport only. No provider credentials are accepted.
+// Chat stays on simulators. Provider secrets belong only to the management API.
 export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access) {
   const app = express()
   app.disable('x-powered-by')
@@ -12,8 +12,8 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const id=randomUUID()
     res.set({'X-Request-ID':id,'Cache-Control':'no-store'})
     const start=Date.now()
-    if (req.method==='POST') res.once('finish',()=>console.log(JSON.stringify({
-      event:'request',id,status:res.statusCode,durationMs:Date.now()-start
+    if (['POST','PUT','DELETE'].includes(req.method)) res.once('finish',()=>console.log(JSON.stringify({
+      event:'request',id,method:req.method,status:res.statusCode,durationMs:Date.now()-start
     })))
     next()
   })

@@ -22,8 +22,9 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   t.after(()=>{if(redis.isOpen) redis.destroy()})
   const vault=await loadVault(process.env.TP_VAULT_KEY_FILE)
   assert.ok(vault)
-  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,{pool,vault,allowChat:chatLimit(redis,1),allowDemo:async()=>true,bootstrap:'admin',
-    verify:async subject=>({subject,issuer:'test'})})
+  const access:import('../src/access/routes.ts').Access={pool,vault,allowChat:chatLimit(redis,1),
+    allowDemo:async()=>true,bootstrap:'admin',verify:async subject=>({subject,issuer:'test'})}
+  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,access)
   const server=app.listen(0,'127.0.0.1')
   const created:string[]=[]
   t.after(async()=>{
@@ -127,6 +128,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     assert.equal(await redis.get(counter),i===0?'3':'1')
     assert.ok(await redis.ttl(counter)>0)
   }
+  const logs=t.mock.method(console,'log',()=>{})
   const endpoint=path+'/providers/groq'
   const gemini=path+'/providers/gemini'
   const different='/'+created[1]+'/providers/groq'
@@ -157,6 +159,12 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.equal(await resolveProviderKey(pool,vault,scopeB,'groq'),undefined)
   await save('admin',gemini,{apiKey:'synthetic-gemini-'+randomUUID()})
   await save('admin',different,example)
+  access.vault=undefined
+  const unavailable=await save('admin',endpoint,replacement,503)
+  assert.equal(unavailable.error,'vault_unavailable')
+  assert.equal(JSON.stringify(unavailable).includes(replacement.apiKey),false)
+  assert.equal(await stored(),sealed)
+  access.vault=vault
   await save('admin',endpoint,replacement)
   assert.notEqual(await stored(),sealed)
   assert.equal(await readA(),replacement.apiKey)
@@ -168,6 +176,13 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.ok(await resolveProviderKey(pool,vault,scopeA,'gemini'))
   await request('admin',keys+'/'+scopeA.keyId+'/revoke',{})
   assert.equal(await resolveProviderKey(pool,vault,scopeA,'gemini'),undefined)
+  const lines=logs.mock.calls.map(c=>String(c.arguments[0]))
+  assert.ok(lines.some(line=>JSON.parse(line).method==='PUT'))
+  for(const line of lines){
+    assert.deepEqual(Object.keys(JSON.parse(line)).sort(),['durationMs','event','id','method','status'])
+    for(const secret of [example.apiKey,replacement.apiKey,sealed]) assert.equal(line.includes(secret),false)
+  }
+  logs.mock.restore()
   // Disconnect only this test's Redis client. Authenticated traffic must fail closed.
   redis.destroy()
   const offline=await chat(b)
