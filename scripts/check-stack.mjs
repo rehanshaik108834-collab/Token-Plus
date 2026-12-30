@@ -20,8 +20,11 @@ sql("INSERT INTO budgets(project,cap,held) VALUES ('"+id+"',50,8)")
 compose('exec','-T','gateway','node','--import','tsx','backend/src/setup.ts')
 assert.equal(totals(),'8|0')
 console.log('Migration replay preserved existing data; Redis and gateway ready')
+const demo=await fetch(url+'/v1/demo',{method:'POST'})
+assert.equal(demo.status,200)
+const {key}=await demo.json()
 const post = body => fetch(url+'/v1/chat/completions',{
-  method:'POST',headers:{'content-type':'application/json'},body,
+  method:'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body,
   signal:AbortSignal.timeout(45000)
 })
 const bad=await post('{')

@@ -1,12 +1,12 @@
 import {Router, type RequestHandler} from 'express'
 import type pg from 'pg'
 import {randomUUID} from 'node:crypto'
-import {digest,secret,issue} from './keys.ts'
+import {authenticate,digest,secret,issue} from './keys.ts'
 import {z} from 'zod'
 import {scoped} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; verify?:Verify; bootstrap?:string }
+export type Access = { pool:pg.Pool; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
@@ -46,6 +46,26 @@ export function management(access:Access){
       } catch(error){ next(error) }
     }
   }
+  routes.post('/demo',async(req,res)=>{
+    if(!access.allowDemo) throw new Denied(503,'demo_unavailable')
+    if(!await access.allowDemo(req.ip??'unknown')) throw new Denied(429,'demo_limit')
+    const org=randomUUID()
+    const project=randomUUID()
+    const demo=await scoped(access.pool,org,async db=>{
+      await db.query("INSERT INTO organizations VALUES ($1,'Demo',now()+interval '15 minutes')",[org])
+      await db.query("INSERT INTO projects VALUES ($1,$2,'Sandbox')",[org,project])
+      const issued=await issue(db,org,project)
+      if(!issued) throw Error('Demo project missing')
+      return {org,...issued}
+    })
+    res.json(demo)
+  })
+  routes.post('/chat/completions',async(req,res,next)=>{
+    const scope=await authenticate(access.pool,req.get('authorization'))
+    if(!scope) throw new Denied(401,'invalid_key')
+    res.locals.scope=scope
+    next()
+  })
   const owner=['owner']
   const developers=['owner','developer']
   routes.post('/organizations',action([],async({db,org,actor,body})=>{

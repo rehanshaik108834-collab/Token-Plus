@@ -4,6 +4,8 @@ import pg from 'pg'
 import { createClient } from 'redis'
 
 const env=process.env
+if(!env.DATABASE_URL && (env.HOST??'127.0.0.1')!=='127.0.0.1')
+  throw Error('Standalone simulator requires loopback')
 const db=env.DATABASE_URL?new pg.Pool({connectionString:env.DATABASE_URL,connectionTimeoutMillis:1500,query_timeout:1500}):null
 const redis=env.REDIS_URL?createClient({url:env.REDIS_URL,disableOfflineQueue:true}):null
 db?.on('error',()=>console.error(JSON.stringify({event:'db_unavailable'})))
@@ -12,11 +14,19 @@ if(redis) void redis.connect().catch(()=>console.error(JSON.stringify({event:'re
 let draining=false
 async function ready(){
   if(draining) return false
-  if(db) await db.query('SELECT id FROM attempts LIMIT 0')
+  if(db) await db.query('SELECT a.id FROM attempts a, virtual_keys k LIMIT 0')
   return !redis || (redis.isReady && await redis.ping()==='PONG')
 }
+async function allowDemo(ip:string){
+  if(!redis?.isReady) return false
+  const count=await redis.eval(`
+    local n=redis.call('INCR',KEYS[1])
+    if n==1 then redis.call('EXPIRE',KEYS[1],60) end
+    return n`,{keys:['tp:demo:create:'+ip]})
+  return Number(count)<=10
+}
 const app=gateway([env.MOCK_A??'http://127.0.0.1:4101',env.MOCK_B??'http://127.0.0.1:4102'],
-  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
+  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
 const server=app.listen(Number(env.PORT??4100),env.HOST??'127.0.0.1')
 function shutdown(){
   if(draining) return

@@ -9,7 +9,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.ok(process.env.DATABASE_URL)
   const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1})
   // This identity stub is wired only to the ephemeral test server.
-  const app=gateway(['',''],5000,async()=>true,{pool,bootstrap:'admin',
+  const app=gateway(['',''],5000,async()=>true,{pool,allowDemo:async()=>true,bootstrap:'admin',
     verify:async subject=>({subject,issuer:'test'})})
   const server=app.listen(0,'127.0.0.1')
   const created:string[]=[]
@@ -58,4 +58,15 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.equal((await check(second.key))?.org,created[0])
   await request('admin',keys+'/'+second.id+'/revoke',{})
   assert.equal(await check(second.key),undefined)
+  const url='http://127.0.0.1:'+port+'/v1'
+  const chat=async(key:string)=>fetch(url+'/chat/completions',{
+    method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Hello'}]})})
+  assert.equal((await chat(second.key)).status,401)
+  const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
+  created.push(demo.org)
+  assert.equal((await check(demo.key))?.demo,true)
+  await request('admin','/'+demo.org+'/projects',undefined,403)
+  await pool.query("UPDATE organizations SET demo_until=now()-interval '1 second' WHERE org_id=$1",[demo.org])
+  assert.equal((await chat(demo.key)).status,401)
 })
