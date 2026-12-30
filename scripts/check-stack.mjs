@@ -12,13 +12,21 @@ function compose(...args) {
 }
 const sql = query => compose('exec','-T','db','psql','-U','demo','-d','tokenplus','-Atq','-v','ON_ERROR_STOP=1','-c',query)
 const id = randomUUID()
-const totals = () => sql("SELECT held, spent FROM budgets WHERE project='"+id+"'")
+const tenantA=randomUUID(),tenantB=randomUUID()
+const totals = () => sql(`SELECT held,spent FROM budgets WHERE project='${id}'
+  AND org_id IN ('${tenantA}','${tenantB}') ORDER BY org_id='${tenantB}'`)
 const ready = await fetch(url+'/ready')
 assert.equal(ready.status,200)
 assert.equal(compose('exec','-T','redis','redis-cli','ping'),'PONG')
-sql("INSERT INTO budgets(project,cap,held) VALUES ('"+id+"',50,8)")
+for(const tenant of [tenantA,tenantB]){
+  sql(`BEGIN;
+    INSERT INTO organizations VALUES ('${tenant}','settlement fixture');
+    INSERT INTO projects VALUES ('${tenant}','${id}','same project');
+    INSERT INTO budgets(org_id,project,cap,held) VALUES ('${tenant}','${id}',50,8);
+    COMMIT`)
+}
 compose('run','--rm','--no-deps','migrate')
-assert.equal(totals(),'8|0')
+assert.equal(totals(),'8|0\n8|0')
 console.log('Migration replay preserved existing data; Redis and gateway ready')
 const demo=await fetch(url+'/v1/demo',{method:'POST'})
 assert.equal(demo.status,200)
@@ -51,8 +59,9 @@ try {
     sql("DELETE "+fixtures)
   }
   sql("INSERT INTO organizations VALUES ('"+expired+"','expiry test',now()-interval '1 day')")
-  sql("INSERT INTO attempts(id,project,maximum,actual) VALUES ('"+id+"','"+id+"',8,3)")
-  assert.equal(totals(),'8|0')
+  sql(`INSERT INTO attempts(org_id,id,project,maximum,actual) VALUES
+    ('${tenantA}','${id}','${id}',8,3),('${tenantB}','${id}','${id}',8,6)`)
+  assert.equal(totals(),'8|0\n8|0')
 } finally {
   compose('start','worker')
 }
@@ -64,12 +73,12 @@ for (;;) {
 }
 assert.match(rest,/\[DONE\]/)
 assert.doesNotMatch(rest,/Mock B/)
-for(let i=0;i<20 && totals()!=='0|3';i++) await delay(500)
-assert.equal(totals(),'0|3')
-assert.equal(sql("SELECT count(*) FROM attempts WHERE id='"+id+"' AND processed"),'1')
+for(let i=0;i<20 && totals()!=='0|3\n0|6';i++) await delay(500)
+assert.equal(totals(),'0|3\n0|6')
+assert.equal(sql("SELECT count(*) FROM attempts WHERE id='"+id+"' AND processed"),'2')
 for(let i=0;i<20 && sql("SELECT 1 FROM organizations WHERE org_id='"+expired+"'");i++) await delay(500)
 assert.equal(sql("SELECT 1 FROM organizations WHERE org_id='"+expired+"'"),'')
 assert.equal(sql("SELECT 1 FROM organizations WHERE org_id='"+org+"'"),'1')
 console.log('Worker removed expired demo and preserved active demo')
-console.log('Stream complete; worker settled one seeded attempt after restart')
-sql("BEGIN; DELETE FROM attempts WHERE id='"+id+"'; DELETE FROM budgets WHERE project='"+id+"'; COMMIT")
+console.log('Stream complete; worker settled two tenants with identical project and attempt IDs after restart')
+sql(`DELETE FROM organizations WHERE org_id IN ('${tenantA}','${tenantB}')`)

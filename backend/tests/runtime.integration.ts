@@ -20,6 +20,7 @@ test('runtime database boundary', async t=>{
   await denied('SELECT digest FROM virtual_keys')
   await denied('UPDATE budgets SET cap=0 WHERE false')
   if(service==='gateway'){
+    await denied('SELECT public.settle_next_attempt()')
     await denied('SELECT public.purge_expired_demos()')
     await denied('SET ROLE tp_worker')
     await denied('SELECT * FROM attempts')
@@ -34,6 +35,9 @@ test('runtime database boundary', async t=>{
     await denied('SET ROLE tp_access')
     await denied('SET ROLE tp_gateway')
     await denied('UPDATE attempts SET actual=0 WHERE false')
-    await db.query('UPDATE attempts SET processed=true WHERE false')
+    await denied('SET ROLE tp_settler')
+    await denied('SELECT * FROM attempts')
+    await denied('UPDATE attempts SET processed=true WHERE false')
+    await denied('UPDATE budgets SET spent=0 WHERE false')
   }
 })

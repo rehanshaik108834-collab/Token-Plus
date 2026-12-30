@@ -16,7 +16,7 @@ test('a restricted role sees only its tenant, even without a WHERE clause',async
   await db.query(grant,[a,project])
   await assert.rejects(db.query(grant,[b,project]),/foreign key/)
   await db.query('SET ROLE tp_worker')
-  await db.query('SELECT processed FROM attempts')
+  await assert.rejects(db.query('SELECT processed FROM attempts'),/permission denied/)
   await assert.rejects(db.query('SELECT digest FROM virtual_keys'),/permission denied/)
   await assert.rejects(db.query('UPDATE budgets SET cap=0'),/permission denied/)
   await db.query('SET ROLE tp_gateway')
