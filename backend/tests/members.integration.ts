@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import pg from 'pg'
 import {authenticate,digest} from '../src/access/keys.ts'
+import {scoped} from '../src/access/tenant.ts'
 import {gateway} from '../src/app.ts'
 
 test('memberships and single-use invitations on a reused PostgreSQL connection',async t=>{
@@ -15,7 +16,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const created:string[]=[]
   t.after(async()=>{
     server.close()
-    await pool.query('DELETE FROM organizations WHERE org_id=ANY($1::uuid[])',[created])
+    for(const org of created) await scoped(pool,org,db=>db.query('DELETE FROM organizations WHERE org_id=$1',[org]))
     await pool.end()
   })
   await once(server,'listening')
@@ -81,7 +82,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const first=await request('admin',keys,{})
   const check=(key:string)=>authenticate(pool,'Bearer '+key)
   assert.equal((await check(first.key))?.projectId,projects[0].id)
-  assert.equal((await pool.query('SELECT digest FROM virtual_keys WHERE id=$1',[first.id])).rows[0].digest,digest(first.key))
+  assert.equal((await scoped(pool,created[0],db=>db.query('SELECT digest FROM virtual_keys WHERE id=$1',[first.id]))).rows[0].digest,digest(first.key))
   assert.equal(await check(first.key.replace(created[0],created[1])),undefined)
   const second=await request('admin',keys+'/'+first.id+'/rotate',{})
   assert.equal(await check(first.key),undefined)
@@ -97,6 +98,6 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)
   await request('admin','/'+demo.org+'/projects',undefined,403)
-  await pool.query("UPDATE organizations SET demo_until=now()-interval '1 second' WHERE org_id=$1",[demo.org])
+  await scoped(pool,demo.org,db=>db.query("UPDATE organizations SET demo_until=now()-interval '1 second' WHERE org_id=$1",[demo.org]))
   assert.equal((await chat(demo.key)).status,401)
 })

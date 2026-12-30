@@ -1,5 +1,6 @@
 import { gateway } from './app.ts'
 import { configuredVerifier } from './access/identity.ts'
+import {scoped} from './access/tenant.ts'
 import pg from 'pg'
 import { createClient } from 'redis'
 
@@ -14,7 +15,8 @@ if(redis) void redis.connect().catch(()=>console.error(JSON.stringify({event:'re
 let draining=false
 async function ready(){
   if(draining) return false
-  if(db) await db.query('SELECT a.id FROM attempts a, virtual_keys k LIMIT 0')
+  if(db) await scoped(db,'00000000-0000-0000-0000-000000000000',client=>
+    client.query('SELECT k.id FROM virtual_keys k, project_grants g LIMIT 0'))
   return !redis || (redis.isReady && await redis.ping()==='PONG')
 }
 async function allowDemo(ip:string){

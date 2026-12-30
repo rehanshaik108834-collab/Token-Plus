@@ -1,0 +1,8 @@
+CREATE ROLE tp_gateway LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE tp_worker LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO tp_gateway, tp_worker;
+GRANT tp_access TO tp_gateway;
+GRANT SELECT ON attempts TO tp_worker;
+GRANT UPDATE (processed) ON attempts TO tp_worker;
+GRANT SELECT (project, held, spent), UPDATE (held, spent) ON budgets TO tp_worker;
