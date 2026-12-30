@@ -39,7 +39,7 @@ services:
     <<: *app
     environment:
       DATABASE_URL: postgres://tp_worker@db:5432/tokenplus
-      PGPASSFILE: /run/tp/worker/pgpass
+      TP_LOCAL_SERVICE: worker
     volumes: [worker-login:/run/tp/worker:ro]
     command: ["node","--import","tsx","backend/src/worker.ts"]
     depends_on:
@@ -57,7 +57,7 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://tp_gateway@db:5432/tokenplus
-      PGPASSFILE: /run/tp/gateway/pgpass
+      TP_LOCAL_SERVICE: gateway
       HOST: "0.0.0.0"
       REDIS_URL: redis://redis:6379
       OIDC_ISSUER: "${OIDC_ISSUER:-}"

@@ -1,3 +1,4 @@
+import {runtimeConnection} from './local-logins.ts'
 import { gateway } from './app.ts'
 import { configuredVerifier } from './access/identity.ts'
 import {scoped} from './access/tenant.ts'
@@ -7,7 +8,7 @@ import { createClient } from 'redis'
 const env=process.env
 if(!env.DATABASE_URL && (env.HOST??'127.0.0.1')!=='127.0.0.1')
   throw Error('Standalone simulator requires loopback')
-const db=env.DATABASE_URL?new pg.Pool({connectionString:env.DATABASE_URL,connectionTimeoutMillis:1500,query_timeout:1500}):null
+const db=env.DATABASE_URL?new pg.Pool({...runtimeConnection(env.DATABASE_URL),connectionTimeoutMillis:1500,query_timeout:1500}):null
 const redis=env.REDIS_URL?createClient({url:env.REDIS_URL,disableOfflineQueue:true}):null
 db?.on('error',()=>console.error(JSON.stringify({event:'db_unavailable'})))
 redis?.on('error',()=>console.error(JSON.stringify({event:'redis_unavailable'})))

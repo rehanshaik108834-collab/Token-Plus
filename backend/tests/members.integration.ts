@@ -1,3 +1,4 @@
+import {runtimeConnection} from '../src/local-logins.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -8,7 +9,7 @@ import {gateway} from '../src/app.ts'
 
 test('memberships and single-use invitations on a reused PostgreSQL connection',async t=>{
   assert.ok(process.env.DATABASE_URL)
-  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1})
+  const pool=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL),max:1})
   // This identity stub is wired only to the ephemeral test server.
   const app=gateway(['',''],5000,async()=>true,{pool,allowDemo:async()=>true,bootstrap:'admin',
     verify:async subject=>({subject,issuer:'test'})})

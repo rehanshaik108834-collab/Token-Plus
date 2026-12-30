@@ -1,3 +1,4 @@
+import {runtimeConnection} from '../src/local-logins.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -7,7 +8,7 @@ import {scoped} from '../src/access/tenant.ts'
 test('runtime database boundary', async t=>{
   const service=process.env.TEST_SERVICE
   assert.ok(service==='gateway'||service==='worker')
-  const db=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1})
+  const db=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL!),max:1})
   t.after(()=>db.end())
   const result=await db.query(`SELECT current_user AS name, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb
     FROM pg_roles WHERE rolname=current_user`)
