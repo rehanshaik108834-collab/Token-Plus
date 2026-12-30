@@ -1,0 +1,12 @@
+{
+  "name": "@tp/backend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.16.0",
+    "redis": "^5.8.0",
+    "@tp/contracts": "workspace:*",
+    "@electric-sql/pglite": "^0.3.12"
+  }
+}

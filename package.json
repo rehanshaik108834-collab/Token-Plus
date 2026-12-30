@@ -1,0 +1,19 @@
+{
+  "name": "token-plus",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "gateway": "tsx backend/src/server.ts",
+    "worker": "tsx backend/src/worker.ts",
+    "mock": "tsx services/mock-provider/src/server.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "tsx": "^4.20.0",
+    "@types/node": "^22.0.0",
+    "@types/express": "^5.0.0",
+    "@types/pg": "^8.15.0"
+  }
+}

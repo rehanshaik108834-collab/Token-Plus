@@ -1,0 +1,7 @@
+packages:
+  - frontend
+  - backend
+  - services/*
+  - packages/*
+allowBuilds:
+  esbuild: true
