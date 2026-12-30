@@ -6,7 +6,7 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 |---|---|---|
 | 1 | [Review](integration-review.md) | Live limits |
 | 2 | [Completed · CI 9ddac78](https://github.com/rehanshaik108834-collab/Token-Plus/actions/runs/52686117903) | Passed locally and on GitHub |
-| 3 | [Partial · Tenant access](learning/tenant-access.md) | Project grants, live sign-in, Redis and job isolation |
+| 3 | [Partial · Tenant access](learning/tenant-access.md) | Live sign-in, Redis and job isolation |
 | 4 | [Embedded SQL](../tests/budgets.test.ts) | Gateway enforcement under contention |
 | 5 | Sample FAQ | Safe merging |
 | 6 | [Simulator fallback](../tests/stream.test.ts) | Live provider switch |
@@ -26,8 +26,9 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 - c6046ed verified signed access tokens using local keys. 122f094 tested restricted SQL reads and writes on a reused connection after commit and rollback.
 - f195185 verified recipient checks, invitation replay rejection and auditor restrictions in PostgreSQL. e0351ec tested project key digests, cross-organization denial, rotation and revocation.
 - 07201e3 verified expired and revoked keys return 401. The Compose recovery exercise streamed a simulated answer with a fresh demo key through a worker restart. The accounting fixture remains separate from chat.
+- 06ab0ee enforces same-organization project assignments. 64f3f8b verified that unassigned developers cannot see a private project or manage its keys. fc72cc9 confirmed the owner could find and revoke an active key after developer removal without retrieving its secret.
 - [Integration test](../backend/tests/members.integration.ts) uses a test identity. Live sign-in is unverified.
 
 ## Next milestone
 
-Limit developers to assigned projects, separate runtime database permissions, clean up expired demos and prove isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.
+Separate runtime database permissions, clean up expired demos and prove isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.

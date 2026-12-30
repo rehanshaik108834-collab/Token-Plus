@@ -21,7 +21,9 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Verify signed access tokens locally and enforce organization roles
 - [x] Test PostgreSQL row isolation and single-use invitations
 - [x] Issue, rotate and revoke project keys and reject expired demo sessions
-- [ ] Verify live identity integration and enforce developer project assignments
+- [x] Limit developer project visibility and key operations to owner assignments
+- [x] Verify removal and active key inventory without exposing secrets
+- [ ] Verify live identity integration
 - [ ] Separate runtime and migration credentials and remove expired demo rows
 - [ ] Verify isolation across SQL connections, Redis keys and jobs
 
