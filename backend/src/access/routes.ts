@@ -139,6 +139,13 @@ export function management(access:Access){
     return {id}
   }))
   const keys=base+'/projects/:project/keys'
+  routes.get(keys,action(developers,async({db,org,params})=>{
+    const project=parse(z.uuid(),params.project)
+    const result=await db.query(`SELECT id,expires_at AS "expiresAt" FROM virtual_keys
+      WHERE org_id=$1 AND project_id=$2 AND revoked_at IS NULL AND expires_at>now()
+      ORDER BY expires_at,id`,[org,project])
+    return result.rows
+  }))
   routes.post(keys,action(developers,async({db,org,params})=>{
     const result=await issue(db,org,parse(z.uuid(),params.project))
     if(!result) throw new Denied(404,'project_missing')
