@@ -7,6 +7,13 @@ import {execFileSync} from 'node:child_process'
 
 const realm=JSON.parse(readFileSync(new URL('../backend/local/token-plus-realm.json',import.meta.url),'utf8'))
 const consoleUrl='http://127.0.0.1:4210/console'
+for(let i=0;i<90;i++){
+  const ready=await fetch('http://127.0.0.1:4280/realms/token-plus/.well-known/openid-configuration',
+    {signal:AbortSignal.timeout(2000)}).then(r=>r.ok).catch(()=>false)
+  if(ready) break
+  if(i===89) throw Error('Local identity provider did not become ready')
+  await new Promise(resolve=>setTimeout(resolve,1500))
+}
 const browser=await chromium.launch({channel:'chrome',headless:true})
 let organization
 const name='oidc-test-'+randomUUID()
@@ -64,12 +71,22 @@ try {
   await owner.getByLabel('Developer account ID').fill(subject)
   await owner.getByText('Update access',{exact:true}).click()
   await owner.getByText('Project access updated.').waitFor()
+  await dev.getByText('Refresh projects').click()
+  await dev.getByText('Issue key',{exact:true}).waitFor()
   await signOut(dev)
   const again=await login('developer')
   await again.getByRole('heading',{name,exact:true}).waitFor()
   await again.getByText('Issue key',{exact:true}).click()
   await again.getByTestId('secret').waitFor()
   assert.equal(await again.getByText('Provider credentials').count(),0)
+  await owner.getByLabel('Developer account ID').fill(subject)
+  await owner.getByLabel('Permission').selectOption('remove')
+  const removed=owner.waitForResponse(r=>r.url().endsWith('/developers')&&r.status()===200)
+  await owner.getByText('Update access',{exact:true}).click()
+  await removed
+  await again.getByText('Refresh projects').click()
+  await again.getByText('No projects available.').waitFor()
+  assert.equal(await again.getByTestId('secret').count(),0)
   await owner.getByLabel('groq · Empty').fill('synthetic-browser-key')
   await owner.getByText('Save groq',{exact:true}).click()
   await owner.getByLabel('groq · Stored').waitFor()

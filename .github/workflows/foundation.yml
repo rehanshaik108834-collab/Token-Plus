@@ -7,6 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
+      COMPOSE_FILE: 'compose.yaml:compose.identity.yaml'
       MOCK_DELAY: '600'
       DEADLINE_MS: '40000'
     steps:
@@ -27,6 +28,8 @@ jobs:
       - run: docker compose exec -T -e TEST_SERVICE=gateway gateway node --import tsx --test backend/tests/runtime.integration.ts
       - run: docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test backend/tests/runtime.integration.ts
       - run: node scripts/check-stack.mjs
+      - name: Verify Keycloak sign-in and workspace access in Chrome
+        run: node scripts/check-login.mjs
       - if: failure()
         run: docker compose logs --tail 40
       - if: always()

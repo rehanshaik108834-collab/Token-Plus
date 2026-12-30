@@ -56,7 +56,7 @@ export function Console(){
   }
   return <main className="console">
     <header><b>Token<span>+</span></b><small>LOCAL WORKSPACE</small>
-      {client.authenticated&&<button className="quiet" onClick={()=>{setProfile(undefined);void client.logout({redirectUri})}}>Sign out</button>}
+      {client.authenticated&&<button className="quiet" onClick={()=>{setProfile(undefined);void client.logout({redirectUri}).catch(()=>{client.clearToken();setError('Local session cleared. Check your Keycloak session.')})}}>Sign out</button>}
     </header>
     {error&&<p role="alert">{error}</p>}
     {!profile?<div className="welcome">
@@ -106,6 +106,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
   const owner=m.role==='owner'
   const manage=owner||m.role==='developer'
   async function refresh(id?:string){
+    setSecret('');setKeys([]);choose('');setProjects([])
     const list:Project[]=await api(base+'/projects')
     setProjects(list)
     await loadKeys(id||list[0]?.id||'')
@@ -129,7 +130,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
   return <>
     <div className="panel"><small>{m.role.toUpperCase()}</small><h2>{m.name}</h2>
       <code data-testid="org">{m.org}</code>
-      <h3>Projects</h3>
+      <div className="bar"><h3>Projects</h3><button className="quiet" onClick={()=>run(()=>refresh())}>Refresh projects</button></div>
       {projects.length?<select aria-label="Project" value={project} onChange={e=>run(()=>loadKeys(e.target.value))}>
         {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>:<p>No projects available.</p>}
