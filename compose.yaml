@@ -2,8 +2,6 @@ name: token-plus
 x-app: &app
   image: token-plus:dev
   init: true
-x-db: &db
-  DATABASE_URL: postgres://demo:local-only@db:5432/tokenplus
 services:
   db:
     image: postgres:17
@@ -11,7 +9,11 @@ services:
       POSTGRES_USER: demo
       POSTGRES_PASSWORD: local-only
       POSTGRES_DB: tokenplus
-    volumes: [data:/var/lib/postgresql/data]
+    command: ["postgres","-c","hba_file=/etc/token-plus-hba.conf"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - admin-socket:/var/run/postgresql
+      - ./backend/local/pg_hba.conf:/etc/token-plus-hba.conf:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "demo", "-d", "tokenplus"]
       interval: 2s
@@ -23,13 +25,22 @@ services:
       interval: 2s
   migrate:
     <<: *app
-    environment: *db
+    environment:
+      DATABASE_URL: postgres://demo@localhost/tokenplus?host=/var/run/postgresql
+      PROVISION_LOCAL_LOGINS: "1"
+    volumes:
+      - admin-socket:/var/run/postgresql:ro
+      - gateway-login:/run/tp/gateway
+      - worker-login:/run/tp/worker
     command: ["node","--import","tsx","backend/src/setup.ts"]
     depends_on:
       db: {condition: service_healthy}
   worker:
     <<: *app
-    environment: *db
+    environment:
+      DATABASE_URL: postgres://tp_worker@db:5432/tokenplus
+      PGPASSFILE: /run/tp/worker/pgpass
+    volumes: [worker-login:/run/tp/worker:ro]
     command: ["node","--import","tsx","backend/src/worker.ts"]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -45,7 +56,8 @@ services:
     <<: *app
     build: .
     environment:
-      <<: *db
+      DATABASE_URL: postgres://tp_gateway@db:5432/tokenplus
+      PGPASSFILE: /run/tp/gateway/pgpass
       HOST: "0.0.0.0"
       REDIS_URL: redis://redis:6379
       OIDC_ISSUER: "${OIDC_ISSUER:-}"
@@ -55,6 +67,7 @@ services:
       MOCK_A: http://mock-a:4101
       MOCK_B: http://mock-b:4101
       DEADLINE_MS: "${DEADLINE_MS:-5000}"
+    volumes: [gateway-login:/run/tp/gateway:ro]
     ports: ["127.0.0.1:${GATEWAY_PORT:-4210}:4100"]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -68,3 +81,6 @@ services:
       retries: 15
 volumes:
   data:
+  admin-socket:
+  gateway-login:
+  worker-login:
