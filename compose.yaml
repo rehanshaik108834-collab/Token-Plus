@@ -1,0 +1,66 @@
+name: token-plus
+x-app: &app
+  image: token-plus:dev
+  init: true
+x-db: &db
+  DATABASE_URL: postgres://demo:local-only@db:5432/tokenplus
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: tokenplus
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo", "-d", "tokenplus"]
+      interval: 2s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+  migrate:
+    <<: *app
+    environment: *db
+    command: ["node","--import","tsx","backend/src/setup.ts"]
+    depends_on:
+      db: {condition: service_healthy}
+  worker:
+    <<: *app
+    environment: *db
+    command: ["node","--import","tsx","backend/src/worker.ts"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  mock-a:
+    <<: *app
+    command: ["node","--import","tsx","services/mock-provider/src/server.ts"]
+    environment: {HOST: "0.0.0.0", MOCK_NAME: "Mock A", MOCK_DELAY: "${MOCK_DELAY:-40}"}
+  mock-b:
+    <<: *app
+    command: ["node","--import","tsx","services/mock-provider/src/server.ts"]
+    environment: {HOST: "0.0.0.0", MOCK_NAME: "Mock B"}
+  gateway:
+    <<: *app
+    build: .
+    environment:
+      <<: *db
+      HOST: "0.0.0.0"
+      REDIS_URL: redis://redis:6379
+      MOCK_A: http://mock-a:4101
+      MOCK_B: http://mock-b:4101
+      DEADLINE_MS: "${DEADLINE_MS:-5000}"
+    ports: ["127.0.0.1:${GATEWAY_PORT:-4210}:4100"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      mock-a: {condition: service_started}
+      mock-b: {condition: service_started}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4100/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  data:
