@@ -1,3 +1,4 @@
+import {loadVault} from './access/vault.ts'
 import {chatLimit} from './access/traffic.ts'
 import {runtimeConnection} from './local-logins.ts'
 import { gateway } from './app.ts'
@@ -29,8 +30,9 @@ async function allowDemo(ip:string){
     return n`,{keys:['tp:demo:create:'+ip]})
   return Number(count)<=10
 }
+const vault=await loadVault(env.TP_VAULT_KEY_FILE)
 const app=gateway([env.MOCK_A??'http://127.0.0.1:4101',env.MOCK_B??'http://127.0.0.1:4102'],
-  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
+  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,vault,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
 const server=app.listen(Number(env.PORT??4100),env.HOST??'127.0.0.1')
 function shutdown(){
   if(draining) return

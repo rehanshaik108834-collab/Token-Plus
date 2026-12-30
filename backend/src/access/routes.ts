@@ -1,3 +1,4 @@
+import type {Vault} from './vault.ts'
 import type {Project} from './traffic.ts'
 import {Router, type RequestHandler} from 'express'
 import type pg from 'pg'
@@ -7,7 +8,7 @@ import {z} from 'zod'
 import {scoped} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; allowChat:(scope:Project)=>Promise<boolean>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { pool:pg.Pool; vault?:Vault; allowChat:(scope:Project)=>Promise<boolean>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
@@ -86,6 +87,31 @@ export function management(access:Access){
     return {org}
   }))
   const base='/organizations/:org'
+  const credentials=base+'/providers/:provider'
+  const providerName=z.enum(['groq','gemini'])
+  const apiKey=z.strictObject({apiKey:z.string().min(12).max(512).regex(/^[!-~]+$/)})
+  routes.get(credentials,action(owner,async({db,org,params})=>{
+    const provider=parse(providerName,params.provider)
+    const result=await db.query('SELECT 1 FROM provider_secrets WHERE org_id=$1 AND provider=$2',[org,provider])
+    return {provider,configured:!!result.rowCount}
+  }))
+  routes.put(credentials,action(owner,async({db,org,params,body})=>{
+    const provider=parse(providerName,params.provider)
+    const input=parse(apiKey,body)
+    if(!access.vault) throw new Denied(503,'vault_unavailable')
+    const ciphertext=access.vault.seal(org,provider,input.apiKey)
+    const result=await db.query(`INSERT INTO provider_secrets(org_id,provider,ciphertext)
+      SELECT org_id,$2,$3 FROM organizations WHERE org_id=$1 AND demo_until IS NULL
+      ON CONFLICT (org_id,provider) DO UPDATE SET ciphertext=excluded.ciphertext`,
+      [org,provider,ciphertext])
+    if(!result.rowCount) throw new Denied(403,'provider_forbidden')
+    return {provider,configured:true}
+  }))
+  routes.delete(credentials,action(owner,async({db,org,params})=>{
+    const provider=parse(providerName,params.provider)
+    await db.query('DELETE FROM provider_secrets WHERE org_id=$1 AND provider=$2',[org,provider])
+    return {provider,configured:false}
+  }))
   routes.post(base+'/invitations',action(owner,async({db,org,actor,body})=>{
     const input=parse(invitation,body)
     const token=secret()

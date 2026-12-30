@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto'
+import {loadVault} from '../src/access/vault.ts'
+import {resolveProviderKey} from '../src/access/providers.ts'
 import {chatLimit,counterKey} from '../src/access/traffic.ts'
 import {createClient} from 'redis'
 import {issue} from '../src/access/keys.ts'
@@ -17,7 +20,9 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const redis=createClient({url:process.env.REDIS_URL,disableOfflineQueue:true})
   await redis.connect()
   t.after(()=>{if(redis.isOpen) redis.destroy()})
-  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,{pool,allowChat:chatLimit(redis,1),allowDemo:async()=>true,bootstrap:'admin',
+  const vault=await loadVault(process.env.TP_VAULT_KEY_FILE)
+  assert.ok(vault)
+  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,{pool,vault,allowChat:chatLimit(redis,1),allowDemo:async()=>true,bootstrap:'admin',
     verify:async subject=>({subject,issuer:'test'})})
   const server=app.listen(0,'127.0.0.1')
   const created:string[]=[]
@@ -30,9 +35,9 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const addr=server.address()
   assert.ok(addr && typeof addr!=='string')
   const port=addr.port
-  async function request(user:string,path:string,body?:unknown,status=200){
+  async function request(user:string,path:string,body?:unknown,status=200,method=body?'POST':'GET'){
     const r=await fetch('http://127.0.0.1:'+port+'/v1/organizations'+path,{
-      method:body?'POST':'GET',headers:{Authorization:'Bearer '+user,'Content-Type':'application/json'},
+      method,headers:{Authorization:'Bearer '+user,'Content-Type':'application/json'},
       body:JSON.stringify(body)})
     const result=await r.json()
     assert.equal(r.status,status,JSON.stringify(result))
@@ -122,6 +127,47 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     assert.equal(await redis.get(counter),i===0?'3':'1')
     assert.ok(await redis.ttl(counter)>0)
   }
+  const endpoint=path+'/providers/groq'
+  const gemini=path+'/providers/gemini'
+  const different='/'+created[1]+'/providers/groq'
+  const example={apiKey:'synthetic-groq-'+randomUUID()}
+  const replacement={apiKey:'synthetic-new-'+randomUUID()}
+  const save=(who:string,route:string,value:unknown,status=200)=>request(who,route,value,status,'PUT')
+  const remove=(who:string,route:string,status=200)=>request(who,route,undefined,status,'DELETE')
+  for(const actor of ['reader','dev','eve']){
+    await save(actor,endpoint,example,403)
+    await remove(actor,endpoint,403)
+    await request(actor,endpoint,undefined,403)
+  }
+  await save('admin',path+'/providers/unknown',example,400)
+  await save('admin',endpoint,{apiKey:'invalid with spaces'},400)
+  assert.deepEqual(await save('admin',endpoint,example),{provider:'groq',configured:true})
+  assert.deepEqual(await request('admin',endpoint),{provider:'groq',configured:true})
+  assert.deepEqual(await request('admin',different),{provider:'groq',configured:false})
+  const stored=async()=>scoped(pool,created[0],async db=>
+    (await db.query("SELECT ciphertext FROM provider_secrets WHERE provider='groq'")).rows[0]?.ciphertext)
+  const sealed=await stored()
+  assert.match(sealed,/^v1\./)
+  assert.equal(sealed.includes(example.apiKey),false)
+  const scopeA=await authenticate(pool,'Bearer '+a)
+  const scopeB=await authenticate(pool,'Bearer '+b)
+  assert.ok(scopeA && scopeB)
+  const readA=()=>resolveProviderKey(pool,vault,scopeA,'groq')
+  assert.equal(await readA(),example.apiKey)
+  assert.equal(await resolveProviderKey(pool,vault,scopeB,'groq'),undefined)
+  await save('admin',gemini,{apiKey:'synthetic-gemini-'+randomUUID()})
+  await save('admin',different,example)
+  await save('admin',endpoint,replacement)
+  assert.notEqual(await stored(),sealed)
+  assert.equal(await readA(),replacement.apiKey)
+  assert.equal(await resolveProviderKey(pool,vault,scopeB,'groq'),example.apiKey)
+  assert.deepEqual(await remove('admin',endpoint),{provider:'groq',configured:false})
+  await remove('admin',endpoint)
+  assert.equal(await readA(),undefined)
+  assert.equal(await stored(),undefined)
+  assert.ok(await resolveProviderKey(pool,vault,scopeA,'gemini'))
+  await request('admin',keys+'/'+scopeA.keyId+'/revoke',{})
+  assert.equal(await resolveProviderKey(pool,vault,scopeA,'gemini'),undefined)
   // Disconnect only this test's Redis client. Authenticated traffic must fail closed.
   redis.destroy()
   const offline=await chat(b)
@@ -130,6 +176,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)
+  await save('admin','/'+demo.org+'/providers/groq',example,403)
   await request('admin','/'+demo.org+'/projects',undefined,403)
   await scoped(pool,demo.org,db=>db.query("UPDATE organizations SET demo_until=now()-interval '1 second' WHERE org_id=$1",[demo.org]))
   assert.equal((await chat(demo.key)).status,401)
