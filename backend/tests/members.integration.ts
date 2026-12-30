@@ -1,3 +1,6 @@
+import {chatLimit,counterKey} from '../src/access/traffic.ts'
+import {createClient} from 'redis'
+import {issue} from '../src/access/keys.ts'
 import {runtimeConnection} from '../src/local-logins.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +14,10 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.ok(process.env.DATABASE_URL)
   const pool=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL),max:1})
   // This identity stub is wired only to the ephemeral test server.
-  const app=gateway(['',''],5000,async()=>true,{pool,allowDemo:async()=>true,bootstrap:'admin',
+  const redis=createClient({url:process.env.REDIS_URL,disableOfflineQueue:true})
+  await redis.connect()
+  t.after(()=>redis.destroy())
+  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,{pool,allowChat:chatLimit(redis,1),allowDemo:async()=>true,bootstrap:'admin',
     verify:async subject=>({subject,issuer:'test'})})
   const server=app.listen(0,'127.0.0.1')
   const created:string[]=[]
@@ -95,6 +101,23 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
     body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Hello'}]})})
   assert.equal((await chat(second.key)).status,401)
+  // Both organizations use the exact same project UUID and prompt.
+  const projectId=projects[0].id
+  const [a,b]=await Promise.all(created.map(org=>scoped(pool,org,async db=>{
+    await db.query('INSERT INTO projects VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',[org,projectId,'Same'])
+    return (await issue(db,org,projectId))!.key
+  })))
+  const responses=await Promise.all([chat(a),chat(a)])
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,429])
+  await Promise.all(responses.map(r=>r.text()))
+  const otherChat=await chat(b)
+  assert.equal(otherChat.status,200)
+  await otherChat.text()
+  for(const [i,org] of created.entries()){
+    const counter=counterKey({org,projectId})
+    assert.equal(await redis.get(counter),i===0?'2':'1')
+    assert.ok(await redis.ttl(counter)>0)
+  }
   const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)

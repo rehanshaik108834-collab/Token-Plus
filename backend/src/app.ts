@@ -28,6 +28,12 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const id=res.get('X-Request-ID')
     const parsed = chat.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({error:'invalid_request', id})
+    if(access){
+      const allowed=await access.allowChat(res.locals.scope).catch(()=>{
+        throw new Denied(503,'traffic_check_unavailable')
+      })
+      if(!allowed) throw new Denied(429,'project_request_limit')
+    }
     const disconnect = new AbortController()
     res.on('close', () => disconnect.abort())
     const end = Date.now()+deadlineMs

@@ -1,3 +1,4 @@
+import type {Project} from './traffic.ts'
 import {Router, type RequestHandler} from 'express'
 import type pg from 'pg'
 import {randomUUID} from 'node:crypto'
@@ -6,7 +7,7 @@ import {z} from 'zod'
 import {scoped} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { pool:pg.Pool; allowChat:(scope:Project)=>Promise<boolean>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
