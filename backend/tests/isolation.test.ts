@@ -10,6 +10,7 @@ test('a restricted role sees only its tenant, even without a WHERE clause',async
   for(const org of [a,b]){
     await db.query("INSERT INTO organizations VALUES ($1,$2)",[org,org])
     await db.query("INSERT INTO projects VALUES ($1,$2,$3)",[org,project,org])
+    await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000)',[org,project])
   }
   await db.query("INSERT INTO memberships VALUES ($1,'test','dev','developer')",[a])
   const grant="INSERT INTO project_grants VALUES ($1,$2,'test','dev')"
@@ -27,6 +28,7 @@ test('a restricted role sees only its tenant, even without a WHERE clause',async
     await db.query('BEGIN')
     await db.query("SELECT set_config('tp.org',$1,true)",[org])
     assert.deepEqual((await db.query('SELECT name FROM projects')).rows,[{name:org}])
+    assert.deepEqual((await db.query('SELECT org_id FROM budgets')).rows,[{org_id:org}])
     const grants=await db.query('SELECT org_id FROM project_grants')
     assert.deepEqual(grants.rows,org===a?[{org_id:a}]:[])
     await db.query(org===a?'ROLLBACK':'COMMIT')

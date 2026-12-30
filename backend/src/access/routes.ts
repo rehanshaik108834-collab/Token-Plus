@@ -73,6 +73,7 @@ export function management(access:Access){
     const demo=await scoped(access.pool,org,async db=>{
       await db.query("INSERT INTO organizations VALUES ($1,'Demo',now()+interval '15 minutes')",[org])
       await db.query("INSERT INTO projects VALUES ($1,$2,'Sandbox')",[org,project])
+      await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000)',[org,project])
       const issued=await issue(db,org,project)
       if(!issued) throw Error('Demo project missing')
       return {org,...issued}
@@ -171,6 +172,7 @@ export function management(access:Access){
     const input=parse(z.strictObject({name}),body)
     const id=randomUUID()
     await db.query('INSERT INTO projects VALUES ($1,$2,$3)',[org,id,input.name])
+    await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000)',[org,id])
     return {id}
   }))
   const keys=base+'/projects/:project/keys'

@@ -34,7 +34,11 @@ test('runtime database boundary', async t=>{
     await scoped(db,randomUUID(),async client=>{
       assert.equal((await client.query('SELECT * FROM projects')).rowCount,0)
     })
-    await assert.rejects(scoped(db,randomUUID(),client=>client.query('SELECT * FROM attempts')),{code:'42501'})
+    await scoped(db,randomUUID(),async client=>{
+      assert.equal((await client.query('SELECT * FROM attempts')).rowCount,0)
+      assert.equal((await client.query('SELECT * FROM budgets')).rowCount,0)
+    })
+    await assert.rejects(scoped(db,randomUUID(),client=>client.query('UPDATE budgets SET spent=0 WHERE false')),{code:'42501'})
     await denied('SELECT * FROM projects')
   } else {
     assert.equal(process.env.TP_VAULT_KEY_FILE,undefined)

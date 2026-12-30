@@ -119,6 +119,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const projectId=projects[0].id
   const [a,b]=await Promise.all(created.map(org=>scoped(pool,org,async db=>{
     await db.query('INSERT INTO projects VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',[org,projectId,'Same'])
+    await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,500000) ON CONFLICT DO NOTHING',[org,projectId])
     return (await issue(db,org,projectId))!.key
   })))
   const responses=await Promise.all([chat(a),chat(a)])
