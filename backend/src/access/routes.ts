@@ -1,6 +1,7 @@
 import {Router, type RequestHandler} from 'express'
 import type pg from 'pg'
-import {createHash,randomBytes,randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
+import {digest,secret,issue} from './keys.ts'
 import {z} from 'zod'
 import {scoped} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
@@ -11,8 +12,6 @@ const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
   role:z.enum(['developer','reviewer','auditor'])
 })
-export const digest=(value:string)=>createHash('sha256').update(value).digest('hex')
-export const secret=()=>randomBytes(32).toString('base64url')
 export class Denied extends Error {
   constructor(readonly status:number,reason:string){super(reason)}
 }
@@ -83,5 +82,24 @@ export function management(access:Access){
     await db.query('INSERT INTO projects VALUES ($1,$2,$3)',[org,id,input.name])
     return {id}
   }))
+  const keys=base+'/projects/:project/keys'
+  routes.post(keys,action(developers,async({db,org,params})=>{
+    const result=await issue(db,org,parse(z.uuid(),params.project))
+    if(!result) throw new Denied(404,'project_missing')
+    return result
+  }))
+  for(const operation of ['rotate','revoke']){
+    routes.post(keys+'/:id/'+operation,action(developers,async({db,org,params})=>{
+      const project=parse(z.uuid(),params.project)
+      const result=await db.query(`UPDATE virtual_keys SET revoked_at=now()
+        WHERE org_id=$1 AND project_id=$2 AND id=$3 AND revoked_at IS NULL`,
+        [org,project,parse(z.uuid(),params.id)])
+      if(!result.rowCount) throw new Denied(404,'key_missing')
+      if(operation==='revoke') return {revoked:true}
+      const replacement=await issue(db,org,project)
+      if(!replacement) throw new Denied(404,'project_missing')
+      return replacement
+    }))
+  }
   return routes
 }

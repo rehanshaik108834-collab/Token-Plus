@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import pg from 'pg'
+import {authenticate,digest} from '../src/access/keys.ts'
 import {gateway} from '../src/app.ts'
 
 test('memberships and single-use invitations on a reused PostgreSQL connection',async t=>{
@@ -44,4 +45,17 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   await request('reader','/'+created[1]+'/projects',undefined,403)
   const projects=await request('reader',path+'/projects')
   assert.deepEqual(projects.map((p:any)=>p.name),['A'])
+  const keys=path+'/projects/'+projects[0].id+'/keys'
+  await request('reader',keys,{},403)
+  await request('admin','/'+created[1]+'/projects/'+projects[0].id+'/keys',{},404)
+  const first=await request('admin',keys,{})
+  const check=(key:string)=>authenticate(pool,'Bearer '+key)
+  assert.equal((await check(first.key))?.projectId,projects[0].id)
+  assert.equal((await pool.query('SELECT digest FROM virtual_keys WHERE id=$1',[first.id])).rows[0].digest,digest(first.key))
+  assert.equal(await check(first.key.replace(created[0],created[1])),undefined)
+  const second=await request('admin',keys+'/'+first.id+'/rotate',{})
+  assert.equal(await check(first.key),undefined)
+  assert.equal((await check(second.key))?.org,created[0])
+  await request('admin',keys+'/'+second.id+'/revoke',{})
+  assert.equal(await check(second.key),undefined)
 })

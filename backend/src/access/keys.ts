@@ -1,0 +1,31 @@
+import {createHash,randomBytes,randomUUID} from 'node:crypto'
+import type pg from 'pg'
+import {z} from 'zod'
+import {scoped} from './tenant.ts'
+
+export const digest=(value:string)=>createHash('sha256').update(value).digest('hex')
+export const secret=()=>randomBytes(32).toString('base64url')
+
+export async function issue(db:pg.PoolClient,org:string,projectId:string){
+  const id=randomUUID()
+  const key='tp_'+org+'.'+secret()
+  const {rows}=await db.query(`INSERT INTO virtual_keys(org_id,project_id,id,digest,expires_at)
+    SELECT p.org_id,p.id,$3,$4,least(now()+interval '30 days',o.demo_until)
+    FROM projects p JOIN organizations o USING(org_id)
+    WHERE p.org_id=$1 AND p.id=$2 RETURNING expires_at`,[org,projectId,id,digest(key)])
+  if(rows.length) return {id,key,projectId,expiresAt:rows[0].expires_at}
+}
+
+export async function authenticate(pool:pg.Pool,header?:string){
+  const key=header?.match(/^Bearer (tp_[\da-f-]{36}\.[\w-]{43})$/i)?.[1]
+  if(!key) return
+  const org=key.slice(3,39)
+  if(!z.uuid().safeParse(org).success) return
+  return scoped(pool,org,async db=>{
+    const {rows}=await db.query(`SELECT k.project_id,k.id,o.demo_until FROM virtual_keys k
+      JOIN organizations o USING(org_id)
+      WHERE org_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires_at>now()
+      AND (demo_until IS NULL OR demo_until>now())`,[org,digest(key)])
+    if(rows.length) return {org,projectId:rows[0].project_id,keyId:rows[0].id,demo:!!rows[0].demo_until}
+  })
+}
