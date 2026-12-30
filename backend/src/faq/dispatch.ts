@@ -1,3 +1,4 @@
+import {permit,retryDelay,type Outcome} from '../routing/circuit.ts'
 import type {Chat} from '@tp/contracts'
 import {admit} from '../meter.ts'
 import {Denied,type Access} from '../access/routes.ts'
@@ -6,45 +7,81 @@ import {events} from './events.ts'
 
 type Call={
   providers:[string,string]; access?:Access; scope:Project; id:string
-  deadlineMs:number; end:number; body:Chat; replacements:Map<string,string>; shared:boolean
+  deadlineMs:number; end:number; body:Chat; replacements:Map<string,string>
 }
 
 export async function dispatch(call:Call,disconnect:AbortSignal,
   write:(data:string|Uint8Array,attempt:number,signal:AbortSignal)=>Promise<void>){
   const {providers,access,scope,id,end,deadlineMs}=call
-  let started=false
+  let sent=0
   for(const [index,url] of providers.entries()){
     if(end<=Date.now()||disconnect.aborted) break
-    const attempt=access?await admit(access.pool,scope,id,index,deadlineMs).catch(()=>{
-      throw new Denied(503,'reservation_unavailable')
+    const report=access?.redis?await permit(access.redis,scope.org,index,deadlineMs).catch(()=>{
+      throw new Denied(503,'routing_unavailable')
     }):undefined
-    if(access&&!attempt) throw new Denied(402,'budget_exhausted')
-    const remaining=end-Date.now()
-    if(remaining<=0||disconnect.aborted){
-      await attempt?.cancelBeforeDispatch()
-      break
+    if(access?.redis&&!report){
+      console.log(JSON.stringify({event:'circuit_skip',id,index}))
+      continue
     }
-    const timeout=AbortSignal.timeout(index?remaining:Math.ceil(remaining/2))
-    const signal=AbortSignal.any([timeout,disconnect])
+    let outcome:Outcome='neutral',started=false,writing=false,dispatched=false
     try{
-      const upstream=await fetch(url+'/chat',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
-        body:JSON.stringify(call.body),signal,redirect:'error'
-      })
-      await attempt?.confirm(upstream.headers).catch(()=>console.error(JSON.stringify({event:'usage_pending',id})))
-      if(!upstream.ok||!upstream.body){
-        await upstream.body?.cancel()
-        if(upstream.status===429||upstream.status>=500) continue
+      const attempt=access?await admit(access.pool,scope,id,index,deadlineMs).catch(()=>{
+        throw new Denied(503,'reservation_unavailable')
+      }):undefined
+      if(access&&!attempt) throw new Denied(402,'budget_exhausted')
+      const remaining=end-Date.now()
+      if(remaining<=0||disconnect.aborted){
+        await attempt?.cancelBeforeDispatch()
         break
       }
-      const source=call.shared||call.replacements.size?events(upstream.body,call.replacements):upstream.body
-      for await(const chunk of source){
-        started=true
-        await write(chunk,index+1,signal)
+      dispatched=true
+      sent++
+      // Keep a silent primary eligible to deliver a receipt until the original
+      // deadline. The losing response can never write to the client.
+      const timeout=AbortSignal.timeout(index?remaining:Math.ceil(remaining/2))
+      const signal=AbortSignal.any([timeout,disconnect])
+      const stop=new AbortController()
+      signal.addEventListener('abort',()=>{
+        if(disconnect.aborted||!attempt||index) stop.abort()
+      },{once:true})
+      const transport=AbortSignal.any([AbortSignal.timeout(remaining),stop.signal])
+      const request=fetch(url+'/chat',{
+        method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
+        body:JSON.stringify(call.body),signal:transport,redirect:'error'
+      }).then(async response=>{
+        await attempt?.confirm(response.headers).catch(()=>console.error(JSON.stringify({event:'usage_pending',id})))
+        if(signal.aborted){
+          await response.body?.cancel()
+          throw Error('Response arrived late')
+        }
+        return response
+      })
+      const expired=new Promise<never>((_,reject)=>signal.addEventListener('abort',()=>reject(Error('Deadline')),{once:true}))
+      const upstream=await Promise.race([request,expired])
+      if(!upstream.ok||!upstream.body){
+        await upstream.body?.cancel().catch(()=>{})
+        if(upstream.status===429) outcome=retryDelay(upstream.headers.get('retry-after'))
+        else if(upstream.status>=500||upstream.status===408||upstream.ok) outcome='failed'
+        else break
+        continue
       }
-      if(started) return
-    }catch{
+      const reader=upstream.body.pipeThrough(new TransformStream(),{signal})
+      for await(const chunk of events(reader,call.replacements)){
+        signal.throwIfAborted()
+        started=true
+        writing=true
+        await write(chunk,sent,signal)
+        writing=false
+      }
+      outcome='ok'
+      return
+    }catch(error){
+      if(!dispatched||error instanceof Denied) throw error
+      if(!disconnect.aborted&&!writing) outcome='failed'
       if(started||disconnect.aborted) break
+    }finally{
+      if(report) await report(outcome).catch(()=>console.error(JSON.stringify({event:'circuit_update_failed',id,index})))
+      console.log(JSON.stringify({event:'route',id,index,outcome,started}))
     }
   }
   throw new Denied(503,'providers_unavailable')

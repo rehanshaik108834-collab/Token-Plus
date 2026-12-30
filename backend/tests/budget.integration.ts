@@ -21,6 +21,8 @@ async function until(check:()=>Promise<boolean>){
 test('two gateway processes share one budget and reserve each fallback independently',{timeout:100000},async t=>{
   const pool=new pg.Pool(runtimeConnection(process.env.DATABASE_URL!))
   const org=randomUUID()
+  const partial='data: {"provider":"Mock A","text":"partial"}\n\n'
+  const complete=partial+'data: [DONE]\n\n'
   const held:ServerResponse[]=[]
   let mode='barrier', primary=0,backup=0
   const mock=createServer((req,res)=>{
@@ -32,9 +34,9 @@ test('two gateway processes share one budget and reserve each fallback independe
     if(mode==='barrier'){held.push(res);return}
     if(mode==='timeout'&&!second) return
     if(mode==='outage'){res.writeHead(503).end();return}
-    if(mode==='interrupt'){res.end('data: partial\n\n');return}
+    if(mode==='interrupt'){res.end(partial);return}
     res.setHeader('x-simulated-charge','30000')
-    res.end('data: [DONE]\n\n')
+    res.end(complete)
   }).listen(0,'127.0.0.1')
   t.after(async()=>{
     mock.close();mock.closeAllConnections()
@@ -81,7 +83,7 @@ test('two gateway processes share one budget and reserve each fallback independe
   assert.equal(backup,0)
   assert.equal(denied,14)
   assert.deepEqual(await race.budget(),{cap:500000,held:480000,spent:0,available:20000,unitsPerINR:10000,pending:[]})
-  for(const r of held) r.setHeader('x-simulated-charge','30000').end('data: [DONE]\n\n')
+  for(const r of held) r.setHeader('x-simulated-charge','30000').end(complete)
   assert.equal((await Promise.all(requests)).filter(s=>s===200).length,6)
   await until(async()=> (await race.budget()).spent===180000)
   assert.equal((await race.budget()).held,0)
@@ -106,9 +108,9 @@ test('two gateway processes share one budget and reserve each fallback independe
   const blocked=await capped.send(unrestrictedTokens,'What is your return policy?')
   assert.equal(blocked.status,429)
   assert.equal((await blocked.json()).error,'project_concurrency_limit')
-  held[7].setHeader('x-simulated-charge','30000').end('data: [DONE]\n\n')
+  held[7].setHeader('x-simulated-charge','30000').end(complete)
   await (await locked).text()
-  held[6].setHeader('x-simulated-charge','30000').end('data: [DONE]\n\n')
+  held[6].setHeader('x-simulated-charge','30000').end(complete)
   await (await first).text()
   mode='normal'
   await wait(100)
@@ -125,7 +127,7 @@ test('two gateway processes share one budget and reserve each fallback independe
   const retry=await setup(150000)
   const response=await retry.send(fast)
   assert.equal(response.headers.get('x-attempts'),'2')
-  assert.equal(await response.text(),'data: [DONE]\n\n')
+  assert.equal(await response.text(),complete)
   await until(async()=> (await retry.budget()).spent===30000)
   const state=await retry.budget()
   assert.equal(state.held,80000)
@@ -136,7 +138,7 @@ test('two gateway processes share one budget and reserve each fallback independe
   assert.equal((await tight.budget()).held,80000)
   mode='interrupt'
   const broken=await setup(150000)
-  assert.equal(await (await broken.send(fast)).text(),'data: partial\n\n')
+  assert.equal(await (await broken.send(fast)).text(),partial)
   assert.equal(backup,1)
   assert.equal((await broken.budget()).held,80000)
   mode='outage'

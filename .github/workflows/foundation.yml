@@ -29,6 +29,7 @@ jobs:
       - run: docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test backend/tests/runtime.integration.ts
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/budget.integration.ts
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/faq.integration.ts
+      - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/routing.integration.ts
       - run: node scripts/check-stack.mjs
       - name: Verify Keycloak sign-in and workspace access in Chrome
         run: node scripts/check-login.mjs

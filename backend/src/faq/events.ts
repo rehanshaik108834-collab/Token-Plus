@@ -5,7 +5,7 @@ import {displayText} from './privacy.ts'
 export async function* events(stream:ReadableStream<Uint8Array>,mapping:Map<string,string>){
   const decode=new TextDecoder('utf-8',{fatal:true})
   const display=displayText(mapping)
-  let pending='',provider='',done=false,bytes=0,frames=0
+  let pending='',provider='',done=false,visible=false,bytes=0,frames=0
   const frame=(text:string)=>'data: '+JSON.stringify({provider,text})+'\n\n'
   for await(const chunk of stream){
     bytes+=chunk.length
@@ -24,12 +24,13 @@ export async function* events(stream:ReadableStream<Uint8Array>,mapping:Map<stri
         !/^[\w -]{1,40}$/.test(event.provider)) throw Error('Invalid event')
       provider=event.provider
       const rendered=display(event.text)
-      if(rendered) yield frame(rendered)
+      if(rendered){visible=true;yield frame(rendered)}
     }
   }
   pending+=decode.decode()
   if(!done||pending.trim()||!provider) throw Error('Incomplete stream')
   const tail=display('',true)
+  if(!visible&&!tail) throw Error('Empty stream')
   if(tail) yield frame(tail)
   yield 'data: [DONE]\n\n'
 }
