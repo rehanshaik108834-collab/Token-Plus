@@ -8,3 +8,5 @@
 .pnpm-store
 docs
 *.md
+backend/local/token-plus-realm.json
+compose.identity.yaml

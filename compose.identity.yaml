@@ -1,0 +1,15 @@
+# Disposable Keycloak realm. Use only on loopback with synthetic data.
+services:
+  identity:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev","--import-realm","--hostname=http://127.0.0.1:4280"]
+    ports: ["127.0.0.1:4280:8080"]
+    volumes:
+      - ./backend/local/token-plus-realm.json:/opt/keycloak/data/import/token-plus-realm.json:ro
+  gateway:
+    environment:
+      TP_LOCAL_OIDC: "1"
+      OWNER_SUBJECT: "10000000-0000-4000-8000-000000000001"
+      OIDC_ISSUER: http://127.0.0.1:4280/realms/token-plus
+      OIDC_JWKS_URL: http://identity:8080/realms/token-plus/protocol/openid-connect/certs
+      OIDC_AUDIENCE: token-plus-api
