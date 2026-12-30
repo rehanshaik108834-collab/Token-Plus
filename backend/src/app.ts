@@ -1,9 +1,10 @@
-import {admit} from './meter.ts'
+import {prepare,faqKey} from './faq/privacy.ts'
+import {dispatch} from './faq/dispatch.ts'
+import {share,send} from './faq/share.ts'
 import express from 'express'
 import { chat } from '@tp/contracts'
 import { randomUUID } from 'node:crypto'
 import { management, Denied, type Access } from './access/routes.ts'
-import { once } from 'node:events'
 
 // Chat stays on simulators. Provider secrets belong only to the management API.
 export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access) {
@@ -29,57 +30,40 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const id=res.get('X-Request-ID')!
     const parsed = chat.safeParse(req.body)
     if (!parsed.success) return void res.status(400).json({error:'invalid_request', id})
+    const safe=prepare(parsed.data)
+    if(!safe) throw new Denied(400,'restricted_input')
+    const scope=res.locals.scope
+    const shared=!!(access?.redis&&safe.eligible&&scope.shareFaq&&
+      !/no-cache|no-store/i.test(req.get('cache-control')??''))
     const end = Date.now()+deadlineMs
+    const call={providers,access,scope,id,end,deadlineMs,shared,...safe}
     if(access){
-      const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs).catch(()=>{
+      const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs,shared).catch(()=>{
         throw new Denied(503,'traffic_check_unavailable')
       })
       if(typeof allowed==='string') throw new Denied(429,'project_'+allowed+'_limit')
-      const release=()=>void allowed().catch(()=>console.error(JSON.stringify({event:'lease_expiry_pending',id})))
+      const release=()=>void allowed.release().catch(()=>console.error(JSON.stringify({event:'lease_expiry_pending',id})))
       if(res.destroyed) return release()
       res.once('close',release)
-    }
-    const disconnect = new AbortController()
-    res.on('close', () => disconnect.abort())
-    for (const [index,url] of providers.entries()) {
-      if(end<=Date.now() || disconnect.signal.aborted || res.destroyed) break
-      const attempt=access?await admit(access.pool,res.locals.scope,id,index,deadlineMs).catch(()=>{
-        throw new Denied(503,'reservation_unavailable')
-      }):undefined
-      if(access&&!attempt) throw new Denied(402,'budget_exhausted')
-      const remaining=end-Date.now()
-      if(remaining<=0 || disconnect.signal.aborted || res.destroyed){
-        await attempt?.cancelBeforeDispatch()
-        break
-      }
-      const timeout = AbortSignal.timeout(index ? remaining : Math.ceil(remaining/2))
-      const signal = AbortSignal.any([timeout,disconnect.signal])
-      try {
-        const upstream = await fetch(url+'/chat',{
-          method:'POST', headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
-          body:JSON.stringify(parsed.data),signal,redirect:'error'
+      if(shared&&access.redis){
+        await share(access.redis,faqKey(scope,parsed.data),id,res,end,async(signal,write)=>{
+          const free=await allowed.producer()
+          if(!free) throw new Denied(429,'project_concurrency_limit')
+          try{await dispatch(call,signal,write)}
+          finally{await free().catch(()=>{})}
         })
-        // Only a matching simulator receipt is evidence. A broken connection is not free.
-        await attempt?.confirm(upstream.headers).catch(()=>{
-          console.error(JSON.stringify({event:'usage_pending',id}))
-        })
-        if (!upstream.ok || !upstream.body) {
-          await upstream.body?.cancel()
-          if (upstream.status === 429 || upstream.status >= 500) continue
-          break
-        }
-        for await (const chunk of upstream.body) {
-          if (!res.headersSent) res.set({'Content-Type':'text/event-stream','X-Attempts':String(index+1)})
-          if (!res.write(chunk)) await once(res,'drain',{signal})
-        }
-        // Only the upstream [DONE] marks success. Never manufacture it after EOF.
-        if (res.headersSent) return void res.end()
-      } catch {
-        if (disconnect.signal.aborted) return
-        if (res.headersSent) return void res.end()
+        return
       }
     }
-    if (!res.destroyed) res.status(503).json({error:'providers_unavailable', id})
+    res.set('X-FAQ-Cache','bypass')
+    const disconnect=new AbortController()
+    res.once('close',()=>disconnect.abort())
+    try{
+      await dispatch(call,disconnect.signal,(data,n,signal)=>send(res,data,n,signal))
+    }catch(error){
+      if(!res.headersSent&&!res.destroyed) throw error
+    }
+    res.end()
   })
   const errors:express.ErrorRequestHandler=(err,_,res,next)=>{
     if(res.headersSent) return next(err)

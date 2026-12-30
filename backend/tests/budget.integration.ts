@@ -65,9 +65,9 @@ test('two gateway processes share one budget and reserve each fallback independe
     })
     const path='/organizations/'+org+'/projects/'+project+'/budget'
     const budget=async()=> (await fetch(endpoints[0]+path,{headers:{authorization:'Bearer tester'}})).json()
-    const send=(host:string)=>fetch(host+'/chat/completions',{method:'POST',headers:{
+    const send=(host:string,content='Hello')=>fetch(host+'/chat/completions',{method:'POST',headers:{
       authorization:'Bearer '+key,'Content-Type':'application/json'},
-      body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Hello'}]})})
+      body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content}]})})
     return {budget,send,path,project}
   }
   const race=await setup(500000)
@@ -98,7 +98,17 @@ test('two gateway processes share one budget and reserve each fallback independe
     return (await denied.json()).error
   }
   assert.equal(await limitReason(right),'project_concurrency_limit')
-  held[6].setHeader('x-simulated-charge','30000').end('data: [DONE]\\n\\n')
+  // A public FAQ producer also counts toward the shared upstream limit.
+  const unrestrictedTokens=await start(40000,'one')
+  const capped=await setup(500000)
+  const locked=capped.send(left)
+  await until(async()=>held.length===8)
+  const blocked=await capped.send(unrestrictedTokens,'What is your return policy?')
+  assert.equal(blocked.status,429)
+  assert.equal((await blocked.json()).error,'project_concurrency_limit')
+  held[7].setHeader('x-simulated-charge','30000').end('data: [DONE]\n\n')
+  await (await locked).text()
+  held[6].setHeader('x-simulated-charge','30000').end('data: [DONE]\n\n')
   await (await first).text()
   mode='normal'
   await wait(100)
@@ -108,7 +118,7 @@ test('two gateway processes share one budget and reserve each fallback independe
   await wait(100)
   assert.equal(await limitReason(left),'project_token_limit')
   assert.equal(await limitReason(right),'project_request_limit')
-  assert.equal(primary,8)
+  assert.equal(primary,9)
 
   mode='timeout'
   const fast=await start(1800)

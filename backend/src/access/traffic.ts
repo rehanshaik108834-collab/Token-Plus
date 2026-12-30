@@ -22,18 +22,37 @@ const acquire=`
   redis.call('PEXPIREAT',KEYS[3],last[2])
   return 'ok'`
 
+// Only the elected FAQ producer takes an upstream slot. Its lifetime is
+// independent of the reader that started the stream.
+export async function reserveStream(redis:ReturnType<typeof createClient>,scope:Project,id:string,deadlineMs:number,limit:number){
+  const key=counterKey(scope)+':active'
+  const ok=await redis.eval(`
+    local clock=redis.call('TIME')
+    local now=clock[1]*1000+math.floor(clock[2]/1000)
+    redis.call('ZREMRANGEBYSCORE',KEYS[1],'-inf',now)
+    if redis.call('ZCARD',KEYS[1])>=tonumber(ARGV[1]) then return 0 end
+    redis.call('ZADD',KEYS[1],now+tonumber(ARGV[2]),ARGV[3])
+    local last=redis.call('ZRANGE',KEYS[1],-1,-1,'WITHSCORES')
+    redis.call('PEXPIREAT',KEYS[1],last[2])
+    return 1`,{keys:[key],arguments:[String(limit),String(deadlineMs+1000),id]})
+  if(ok===1) return ()=>redis.zRem(key,id)
+}
+
 export function chatLimit(redis:ReturnType<typeof createClient>|null,requests=60,tokens=6000,concurrency=20){
-  return async (scope:Project,id:string,content:string,deadlineMs:number)=>{
+  return async (scope:Project,id:string,content:string,deadlineMs:number,publicReader=false)=>{
     if(!redis?.isReady) throw Error('Redis unavailable')
-    const key=counterKey(scope),active=key+':active'
+    const key=counterKey(scope),active=key+(publicReader?':faq-readers':':active')
     // A simulator token is a whitespace-delimited word. Allow 32 output words
     // on each of at most two attempts. Charge the ceiling for the full window.
     const ceiling=2*(content.trim().split(/\s+/).length+32)
     const result=await redis.eval(acquire,{
       keys:[key,key+':tokens',active],
-      arguments:[requests,tokens,concurrency,ceiling,deadlineMs+1000,id].map(String)
+      arguments:[requests,tokens,publicReader?60:concurrency,ceiling,deadlineMs+1000,id].map(String)
     })
     if(result!=='ok') return String(result)
-    return ()=>redis.zRem(active,id)
+    return {
+      release:()=>redis.zRem(active,id),
+      producer:()=>reserveStream(redis,scope,id,deadlineMs,concurrency)
+    }
   }
 }

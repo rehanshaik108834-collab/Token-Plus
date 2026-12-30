@@ -34,11 +34,11 @@ async function allowDemo(ip:string){
 }
 const vault=await loadVault(env.TP_VAULT_KEY_FILE)
 const app=gateway([env.MOCK_A??'http://127.0.0.1:4101',env.MOCK_B??'http://127.0.0.1:4102'],
-  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,vault,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
-if(env.TP_LOCAL_OIDC==='1'){
+  Number(env.DEADLINE_MS??5000),ready,db?{pool:db,redis:redis??undefined,vault,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
+if(db){
   const dist=fileURLToPath(new URL('../../frontend/dist/',import.meta.url))
   app.use('/assets',express.static(dist+'assets'))
-  app.get('/console',(_,res)=>{
+  app.get(env.TP_LOCAL_OIDC==='1'?['/console','/support']:['/support'],(_,res)=>{
     res.set({'Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'})
     res.sendFile(dist+'index.html')
   })
