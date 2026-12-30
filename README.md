@@ -1,5 +1,7 @@
 # Token Plus
 
+[Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) · [Architecture](docs/ARCHITECTURE.md) · [Learning notes](docs/learning/streaming.md) · [Interview questions](docs/interview-preparation/gateway.md)
+
 An Express and TypeScript gateway for controlling AI usage. This checkpoint is a **local simulation**. It uses sample answers, requires no provider keys and has no production authentication. Keep it on localhost.
 
 ## Run the stream inspector

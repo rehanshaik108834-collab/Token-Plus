@@ -1,0 +1,64 @@
+# Token Plus roadmap
+
+See [progress](PROGRESS.md) for evidence. A checked item means its stated scope has been verified. Close a phase only when all its checks pass.
+
+## 1. Integration feasibility
+
+- [x] Review Nutrivo photo schema and document provider risks
+- [ ] Verify cost ceiling, model support and eligibility on both live accounts
+
+## 2. Foundation
+
+- [x] Set up pnpm, strict TypeScript, Express, React and the shared contract
+- [ ] Start PostgreSQL, Redis, two simulators, gateway and worker with Compose
+- [ ] Apply versioned migrations twice without changing data
+- [ ] Add structured errors, request logs, graceful shutdown and readiness
+- [ ] Prove progressive delivery while restarting an independent worker
+- [ ] Run type checks, automated tests and separate builds in CI
+
+## 3. Tenant access
+
+- [ ] Invite users, issue scoped keys and expire demo sessions
+- [ ] Verify isolation across SQL connections, Redis keys and jobs
+
+## 4. Spending and traffic
+
+- [x] Verify basic holds and duplicate settlement in PGlite
+- [ ] Reserve for each gateway attempt and reconcile missing usage
+- [ ] Test two gateways competing for ₹50 with 20 requests at ₹8 each
+- [ ] Enforce distributed request, token and concurrency limits
+
+## 5. FAQ chatbot
+
+- [x] Stream sample store answers
+- [ ] Mask configured data and exclude private results from sharing
+- [ ] Merge 50 public requests and handle slow readers and disconnects
+
+## 6. Provider routing
+
+- [x] Fail over between two simulators
+- [ ] Test throttling, circuit recovery, partial output and late usage
+- [ ] Verify live Groq to Gemini failover with separate holds
+
+## 7. Agent and refunds
+
+- [ ] Expose authorized MCP tools and approval inbox
+- [ ] Verify one ₹750 change across retries, lost replies and worker crashes
+- [ ] Enforce tool count, repeat, time and spending limits
+
+## 8. Nutrivo
+
+- [ ] Use text drafts with explicit confirmation and preserve photos
+- [ ] Evaluate held-out examples for accuracy, clarification rate and cost
+
+## 9. Console and demo
+
+- [x] Show request IDs and simulated provider paths
+- [ ] Connect project settings, usage, alerts, traces and approvals
+- [ ] Test isolated public demos with no live access
+
+## 10. Release
+
+- [ ] Compare 100 warm streams against a direct baseline in three runs. Analyze the 15 ms p95 target
+- [ ] Test backups, rollback, access controls and resource limits
+- [ ] Publish the API guide and verified deployment walkthrough
