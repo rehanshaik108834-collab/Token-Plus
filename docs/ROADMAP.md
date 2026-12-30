@@ -27,7 +27,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Separate Compose runtime credentials and restrict migration access to the admin socket
 - [x] Remove expired demos automatically and verify concurrent cleanup and restart
 - [x] Verify SQL connection reuse, per-project Redis counters and settlement jobs with identical IDs
-- [ ] Encrypt provider credentials for invited organizations
+- [x] Encrypt provider credentials for invited organizations and test owner-only replacement and deletion
 
 ## 4. Spending and traffic
 

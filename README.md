@@ -17,7 +17,7 @@ Open <http://127.0.0.1:5173> and send “What is your return policy?” The resp
 
 ## Run the Compose stack
 
-See the [Phase 3 walkthrough](docs/learning/tenant-access.md) for a temporary demo key, chat example and role checks.
+See the [Phase 3 walkthrough](docs/learning/tenant-access.md) for a temporary demo key, chat example and role checks. The [BYOK API](docs/learning/tenant-access.md#why-hash-one-key-and-encrypt-the-other) stores encrypted Groq and Gemini credentials for owners. Use synthetic credentials here. Chat still uses mocks.
 
 Use Docker Desktop or Docker Engine with Compose. This development stack uses private database ports and disposable local credentials. The gateway listens on 127.0.0.1:4210. The Vite demo above runs separately.
 

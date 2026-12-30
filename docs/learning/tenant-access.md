@@ -73,7 +73,7 @@ docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test ba
 
 A denied statement must return PostgreSQL error 42501. A broken connection or an unrelated query error fails the test.
 
-Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement uses synthetic accounting records. Production still needs gateway accounting, managed secrets and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.
+Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement uses synthetic accounting records. Production still needs gateway accounting and managed secrets. The standalone inspector on port 4100 uses mocks without authentication.
 
 ## Why separate expiry from cleanup?
 
@@ -103,3 +103,27 @@ For accounting, a budget belongs to an organization and project together. An att
 | B | Same ID | Same ID | 8 | 6 | 0 | 6 |
 
 The [recovery test](../../scripts/check-stack.mjs) seeds these amounts while the worker is stopped. The [budget test](../../tests/budgets.test.ts) also verifies B's hold stays unchanged until its own usage arrives. The gateway still uses simulated providers. Charging actual chat attempts and isolating any future response cache require separate tests.
+
+## Why hash one key and encrypt the other?
+
+A developer's application sends its virtual key to Token Plus. The gateway can hash the presented value and compare it with a stored digest. It never needs to recover the original virtual key.
+
+A provider credential travels in the opposite direction. A future adapter will need the original credential to authenticate with Groq or Gemini. The [vault](../../backend/src/access/vault.ts) keeps a recoverable encrypted copy using [Node's authenticated encryption API](https://nodejs.org/api/crypto.html) and AES-256-GCM. Each write uses a fresh random 12-byte nonce. The organization ID, provider and format version are authenticated alongside the ciphertext. Copying a row to another provider or organization causes authentication to fail. The server never returns a decrypted provider credential over HTTP.
+
+### Owner operations
+
+Use the management bearer token and `/v1/organizations/{org}/providers/{provider}` with `groq` or `gemini`. Keep credentials out of URLs, chat messages and commits. Use synthetic values locally.
+
+| Method | Behavior |
+|---|---|
+| PUT | Save or replace with a JSON body such as `{"apiKey":"synthetic-example-only"}`. A successful write leaves virtual keys unchanged. |
+| GET | Return only provider and configured status. This indicates a stored record. It does not validate the key with the provider. |
+| DELETE | Remove the stored credential. Repeating the request leaves it absent. Revoke the upstream key separately in the provider account. |
+
+The [internal lookup](../../backend/src/access/providers.ts) checks the organization, project, active virtual key and demo status. Chat still goes to simulators. No live adapter consumes these credentials yet.
+
+### Local storage and recovery
+
+Compose provisions a 32-byte binary vault key in the gateway login volume. The migration job can write the volume. The gateway mounts it read-only. The worker has no mount. Keep a protected backup of the key separate from database backups. Losing it makes existing ciphertext unusable. Local provisioning refuses to create a replacement when provider records exist. A non-Compose gateway can use TP_VAULT_KEY_FILE pointing to a raw 32-byte file. Missing configuration disables writes with 503. An unreadable or incorrectly sized configured file stops startup.
+
+Rotating a provider key replaces one record. Rotating the encryption key requires a separate re-encryption procedure. Before deployment, use managed secrets, HTTPS and tested key recovery. See the [OWASP storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html).
