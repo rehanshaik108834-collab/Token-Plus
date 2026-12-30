@@ -31,7 +31,7 @@ Check [readiness](http://127.0.0.1:4210/ready) for PostgreSQL schema availabilit
 
 ### Recovery exercise
 
-Use an isolated stack. This test restarts its worker and seeds a synthetic hold and usage report. In PowerShell run the following from the repository root after building the image.
+Use an isolated stack. This test restarts its worker, seeds a synthetic hold and usage report, and checks [concurrent demo cleanup](docs/learning/tenant-access.md#why-separate-expiry-from-cleanup) on disposable records. In PowerShell run the following from the repository root after building the image.
 
 ```powershell
 $env:MOCK_DELAY='600'

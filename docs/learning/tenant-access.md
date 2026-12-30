@@ -7,7 +7,7 @@ Imagine two companies using Token Plus. Both call their project Support. If a de
 3. **Row-level security** gives a second check. [The transaction](../../backend/src/access/tenant.ts) takes one connection from the pool, switches to a restricted role and sets the organization locally. PostgreSQL filters the access tables even if a query omits its organization filter. Commit or rollback clears the scope before reuse. A composite foreign key requires the project and organization to match.
 4. **Single-use invitations** use a conditional delete. The database returns a role only if the token digest, organization, issuer, recipient and 24-hour deadline match. Membership creation is in the same transaction. An incorrect recipient cannot consume the invitation.
 5. **Virtual keys** identify an application. [The key code](../../backend/src/access/keys.ts) generates 32 random bytes and stores a SHA-256 digest. The organization prefix selects a lookup scope. The digest of the whole key must match before the gateway trusts the stored project. Changing the prefix invalidates the digest. Rotation revokes and replaces together. Revocation blocks subsequent requests and leaves an already admitted stream alone.
-6. **Demo expiry** limits access to 15 minutes. Redis counts demo creations per source IP in a 60-second window with a limit of ten. PostgreSQL checks expiry on each chat request. Expired rows still need cleanup.
+6. **Demo expiry** limits access to 15 minutes. Redis counts demo creations per source IP in a 60-second window with a limit of ten. PostgreSQL checks expiry on each chat request. A separate worker removes expired demos in batches.
 
 ## Try it locally
 
@@ -74,3 +74,15 @@ docker compose exec -T -e TEST_SERVICE=worker worker node --import tsx --test ba
 A denied statement must return PostgreSQL error 42501. A broken connection or an unrelated query error fails the test.
 
 Keep this stack local. The migration job still has administrator privileges. The gateway chooses the tenant context, so authorization checks remain essential. Worker settlement spans the development accounting tables. Production still needs tenant boundaries for accounting and jobs, managed secrets and encrypted provider credentials. The standalone inspector on port 4100 uses mocks without authentication.
+
+## Why separate expiry from cleanup?
+
+At 10:00 a visitor starts a 15-minute demo. At 10:15 the gateway rejects new calls with that key, even if the worker is offline. The database may still contain the demo. Cleanup reclaims that storage on a later sweep. An already admitted stream can finish.
+
+1. **Scheduling**. The [worker](../../backend/src/worker.ts) starts a sweep on boot and waits 60 seconds after a partial batch or an error. A full batch triggers another sweep after one second. A second connection keeps the settlement loop independent.
+2. **Batching**. The [database function](../../backend/migrations/005_demo_cleanup.sql) selects up to 100 expired organizations in expiry order. A partial index excludes permanent organizations. PostgreSQL removes related project and key rows through cascading foreign keys.
+3. **Least privilege**. The worker can execute this specific function. It cannot choose an organization to delete. The function runs under a restricted role with an expiry policy, a fixed search path and no login. It returns only a count.
+4. **Concurrency**. A row lock marks an organization as claimed until commit or rollback. SKIP LOCKED lets a second transaction work on other expired rows immediately. A rollback leaves those rows eligible for a future sweep.
+5. **Idempotency**. Repeating a completed cleanup leaves the same surviving data if no additional demos have expired. This makes retry safe after a lost response.
+
+The [batch test](../../backend/tests/expiry.test.ts) expects counts of 100, 1 and 0 for 101 expired demos. The [stack exercise](../../scripts/check-stack.mjs) pauses the scheduler, seeds 200 temporary fixtures and runs [two overlapping transactions](../../backend/tests/cleanup.integration.ts) with worker credentials. It also checks cleanup on restart alongside settlement. Run the recovery exercise only against an isolated local stack.

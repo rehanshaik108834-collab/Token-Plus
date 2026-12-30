@@ -28,8 +28,9 @@ One complete phase (2), six partial phases and three pending. See the [roadmap](
 - 07201e3 verified expired and revoked keys return 401. The Compose recovery exercise streamed a simulated answer with a fresh demo key through a worker restart. The accounting fixture remains separate from chat.
 - 06ab0ee enforces same-organization project assignments. 64f3f8b verified that unassigned developers cannot see a private project or manage its keys. fc72cc9 confirmed the owner could find and revoke an active key after developer removal without retrieving its secret.
 - be3e0bd restricted runtime privileges. 3f72824 separated local logins. d87a579 added [PostgreSQL permission checks](../backend/tests/runtime.integration.ts) for both containers. e0d4b8e verified explicit password loading. Migration replay and worker recovery passed with separate logins.
+- 370b60e verified batches of 100, 1 and 0 with active and permanent tenants preserved. cb4496d verified automatic cleanup on worker restart alongside settlement. 24392c9 tested [overlapping sweeps](../backend/tests/cleanup.integration.ts) on 200 distinct expired fixtures in PostgreSQL.
 - [Integration test](../backend/tests/members.integration.ts) uses a test identity. Live sign-in is unverified.
 
 ## Next milestone
 
-Clean up expired demos and prove isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.
+Prove tenant isolation for Redis and worker jobs. Live provider verification and gateway accounting remain prerequisites for paid calls.
