@@ -5,7 +5,7 @@ import type pg from 'pg'
 import {randomUUID} from 'node:crypto'
 import {authenticate,digest,secret,issue} from './keys.ts'
 import {z} from 'zod'
-import {scoped} from './tenant.ts'
+import {scoped,directory} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
 export type Access = { pool:pg.Pool; vault?:Vault; allowChat:(scope:Project)=>Promise<boolean>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
@@ -26,13 +26,21 @@ type Context={db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unkno
 
 export function management(access:Access){
   const routes=Router()
+  async function identify(header?:string){
+    if(!access.verify) throw new Denied(503,'identity_unconfigured')
+    const token=header?.match(/^Bearer (\S+)$/i)?.[1]
+    if(!token) throw new Denied(401,'access_token_required')
+    return access.verify(token).catch(()=>{throw new Denied(401,'invalid_token')})
+  }
+  routes.get('/me',async(req,res)=>{
+    const actor=await identify(req.get('authorization'))
+    res.json({subject:actor.subject,canCreate:actor.subject===access.bootstrap,
+      organizations:await directory(access.pool,actor)})
+  })
   function action(roles:string[],task:(ctx:Context)=>Promise<unknown>):RequestHandler {
     return async(req,res,next)=>{
       try {
-        if(!access.verify) throw new Denied(503,'identity_unconfigured')
-        const token=req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
-        if(!token) throw new Denied(401,'access_token_required')
-        const actor=await access.verify(token).catch(()=>{throw new Denied(401,'invalid_token')})
+        const actor=await identify(req.get('authorization'))
         const params=req.params as Record<string,string>
         const org=params.org===undefined?randomUUID():parse(z.uuid(),params.org)
         const result=await scoped(access.pool,org,async db=>{

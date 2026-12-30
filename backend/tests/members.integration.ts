@@ -49,11 +49,19 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     created.push(org)
     await request('admin','/'+org+'/projects',{name})
   }
+  async function me(actor:string){
+    const response=await fetch('http://127.0.0.1:'+port+'/v1/me',{headers:{Authorization:'Bearer '+actor}})
+    assert.equal(response.status,200)
+    return response.json()
+  }
+  assert.equal((await me('admin')).organizations.length,2)
+  assert.deepEqual((await me('eve')).organizations,[])
   const path='/'+created[0]
   await request('eve','',{name:'C'},403)
   const invite=await request('admin',path+'/invitations',{subject:'reader',role:'auditor'})
   await request('eve',path+'/accept',invite,403)
   await request('reader',path+'/accept',invite)
+  assert.deepEqual((await me('reader')).organizations,[{org:created[0],name:'A',role:'auditor'}])
   await request('reader',path+'/accept',invite,403)
   await request('reader',path+'/projects',{name:'edit'},403)
   await request('reader','/'+created[1]+'/projects',undefined,403)
