@@ -1,6 +1,6 @@
 # Progress
 
-Four complete phases (2 through 5), three partial phases and three pending. See the [roadmap](ROADMAP.md) for task status.
+Five complete phases (2 through 5 and 7), three partial phases and two pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -10,9 +10,9 @@ Four complete phases (2 through 5), three partial phases and three pending. See 
 | 4 | [Complete · Spending and traffic](learning/spending.md) | Simulated rates verified under contention |
 | 5 | [Complete · FAQ chatbot](learning/faq.md) | 50 readers across two gateways verified with a simulator |
 | 6 | [Partial · Local routing verified](learning/routing.md) | Live Groq to Gemini switch deferred |
-| 7 | Pending | Refund recovery |
+| 7 | [Complete · Sandbox agent and refunds](learning/refunds.md) | Crash recovery and single balance change verified locally |
 | 8 | Pending | Confirmed text draft |
-| 9 | React inspector and workspace console | Usage, alerts, approvals and traces |
+| 9 | React inspector and workspace console with refund inbox | Usage, alerts and traces |
 | 10 | Pending | Benchmark and deploy |
 
 ## Phase 2 evidence
@@ -52,6 +52,12 @@ Four complete phases (2 through 5), three partial phases and three pending. See 
 - After a primary timeout the user saw only the backup response. The worker settled the backup's ₹3 and a late ₹2 receipt from the primary. The final simulated balance showed ₹5 spent and no remaining hold.
 - [Offline protocol tests](../backend/tests/contracts.test.ts) used synthetic Groq and Gemini events. No paid request was made. Live account eligibility, pricing and failover remain open in phases 1 and 6.
 
+## Phase 7 evidence
+
+- The [MCP exercise](../backend/tests/agent.integration.ts) verified authorization, rejection of changed amounts, concurrent approvals, time and credit limits, total calls and repeated failures. A missing receipt triggered review. An expired approval and a revoked reviewer each prevented submission.
+- The test interrupted a worker after a confirmed failure and separately after a successful retry. The same operation ID produced one ₹750 change, one paid receipt and zero remaining paise. Two confirmed failures stopped at attempt two.
+- [Chrome](../scripts/check-login.mjs) exercised a developer request and owner approval with the worker stopped. Chat streamed during the outage. Restarting the worker completed the sandbox refund. Both runtime database roles were denied direct store access.
+
 ## Next milestone
 
-Phase 7 covers agent permissions, approvals and refund recovery. Paid dispatch remains disabled.
+Phase 8 covers Nutrivo text drafts, explicit confirmation and photo regression checks. Paid dispatch remains disabled.

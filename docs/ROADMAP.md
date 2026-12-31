@@ -52,9 +52,9 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 
 ## 7. Agent and refunds
 
-- [ ] Expose authorized MCP tools and approval inbox
-- [ ] Verify one ₹750 change across retries, lost replies and worker crashes
-- [ ] Enforce tool count, repeat, time and spending limits
+- [x] Expose authorized MCP tools and approval inbox
+- [x] Verify one ₹750 change across retries, lost replies and worker crashes
+- [x] Enforce tool count, repeat, time and spending limits
 
 ## 8. Nutrivo
 
@@ -66,7 +66,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Show request IDs and simulated provider paths
 - [x] Connect workspace creation, invitations, developer assignments and key management
 - [x] Show project balances, cap editing and missing receipt review
-- [ ] Connect usage history, alerts, traces and approvals
+- [x] Connect refund inbox and approval history
+- [ ] Connect usage history, alerts and traces
 - [ ] Test isolated public demos with no live access
 
 ## 10. Release

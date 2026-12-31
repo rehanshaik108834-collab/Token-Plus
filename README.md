@@ -8,6 +8,8 @@ An Express and TypeScript gateway for controlling AI usage. This checkpoint is a
 
 Run `docker compose -f compose.yaml -f compose.identity.yaml up -d --build --wait` and allow Keycloak time to start. Open [the console](http://127.0.0.1:4210/console) and use the [local test accounts and invitation walkthrough](docs/learning/tenant-access.md#sign-in-to-the-local-console). These public test accounts are for synthetic data on localhost only. With Chrome installed, run `node scripts/check-login.mjs` after installing dependencies to exercise both roles. Use the same two Compose files when restarting this stack.
 
+Use the [sandbox refund walkthrough](docs/learning/refunds.md) to request a ₹750 refund as a developer and approve it as a different user. The browser and recovery checks temporarily stop the local worker. Run them on an isolated stack.
+
 ## Run the stream inspector
 
 Use Node 22.23 or later and pnpm 11.2.2. From the repository root run:
