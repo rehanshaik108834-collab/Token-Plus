@@ -58,8 +58,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 
 ## 8. Nutrivo
 
-- [ ] Use text drafts with explicit confirmation and preserve photos
-- [ ] Evaluate held-out examples for accuracy, clarification rate and cost
+- [x] Use text drafts with explicit confirmation and preserve photos
+- [x] Evaluate held-out examples for accuracy, clarification rate and cost with both simulators
 
 ## 9. Console and demo
 

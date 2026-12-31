@@ -2,9 +2,7 @@
 
 ## Nutrivo
 
-The local Nutrivo snapshot has an authenticated image POST in backend/routes/meals.js. It accepts imageData, imageMimeType, mealType and loggedAt, calls Groq and saves a meal. The Mongoose schema in backend/models/Meal.js requires imageData. Confirm the current upstream branch before editing Nutrivo.
-
-Add a separate authenticated text draft endpoint. Its server uses a project virtual key. Return food names, portions and clarification questions before saving. For “two idlis and some sambar”, ask for the sambar quantity. Keep meal drafts private. Make the image requirement conditional on the entry type, default existing documents to photo and test both paths. Never use a fake image to satisfy validation.
+The [upstream Nutrivo source](https://github.com/rehanshaik108834-collab/Nutrivo/tree/28ae5e0) uses Gemini for photos. The older downloaded Groq snapshot is superseded. The [text workflow](learning/nutrivo.md) keeps confirmation in Nutrivo and sends descriptions to Token Plus under a dedicated key. The existing image endpoint remains separate.
 
 ## Live inference gates
 

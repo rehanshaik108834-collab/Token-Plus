@@ -1,6 +1,6 @@
 # Progress
 
-Five complete phases (2 through 5 and 7), three partial phases and two pending. See the [roadmap](ROADMAP.md) for task status.
+Six complete phases (2 through 5, 7 and 8), three partial phases and one pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -11,7 +11,7 @@ Five complete phases (2 through 5 and 7), three partial phases and two pending. 
 | 5 | [Complete · FAQ chatbot](learning/faq.md) | 50 readers across two gateways verified with a simulator |
 | 6 | [Partial · Local routing verified](learning/routing.md) | Live Groq to Gemini switch deferred |
 | 7 | [Complete · Sandbox agent and refunds](learning/refunds.md) | Crash recovery and single balance change verified locally |
-| 8 | Pending | Confirmed text draft |
+| 8 | [Complete · Local Nutrivo integration](learning/nutrivo.md) | Separate client branch for review. Live models remain deferred |
 | 9 | React inspector and workspace console with refund inbox | Usage, alerts and traces |
 | 10 | Pending | Benchmark and deploy |
 
@@ -58,6 +58,12 @@ Five complete phases (2 through 5 and 7), three partial phases and two pending. 
 - The test interrupted a worker after a confirmed failure and separately after a successful retry. The same operation ID produced one ₹750 change, one paid receipt and zero remaining paise. Two confirmed failures stopped at attempt two.
 - [Chrome](../scripts/check-login.mjs) exercised a developer request and owner approval with the worker stopped. Chat streamed during the outage. Restarting the worker completed the sandbox refund. Both runtime database roles were denied direct store access.
 
+## Phase 8 evidence
+
+- The [meal integration test](../backend/tests/meals.integration.ts) covered chat and meal key separation, rotation, cache bypass, private input refusal, independent metering, project budget denial and revocation.
+- The [cross-app test](../scripts/check-nutrivo.mjs) used a disposable MongoDB database and [Nutrivo feature branch](https://github.com/rehanshaik108834-collab/Nutrivo/tree/feature/token-plus-meals). Concurrent confirmations saved one text meal. Expired, incomplete, altered and cross-user requests failed. Chrome saved a confirmed text meal and a photo with a stubbed Gemini response. Three previews produced three simulated charges.
+- On 16 separate synthetic examples, Mock A matched 16 and Mock B matched 11. See the [evaluation and limitations](learning/nutrivo.md#simulator-comparison). The comparison covers deterministic parsing only.
+
 ## Next milestone
 
-Phase 8 covers Nutrivo text drafts, explicit confirmation and photo regression checks. Paid dispatch remains disabled.
+Phase 9 covers usage history, alerts, request traces and isolated demo controls. Paid dispatch remains disabled.

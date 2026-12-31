@@ -10,6 +10,8 @@ Run `docker compose -f compose.yaml -f compose.identity.yaml up -d --build --wai
 
 Use the [sandbox refund walkthrough](docs/learning/refunds.md) to request a ₹750 refund as a developer and approve it as a different user. The browser and recovery checks temporarily stop the local worker. Run them on an isolated stack.
 
+Use the [Nutrivo walkthrough](docs/learning/nutrivo.md) to configure a meal-only key, preview text meals and reproduce the offline comparison.
+
 ## Run the stream inspector
 
 Use Node 22.23 or later and pnpm 11.2.2. From the repository root run:
