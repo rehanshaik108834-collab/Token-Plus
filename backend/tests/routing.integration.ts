@@ -115,6 +115,35 @@ test('two gateways share circuit state and settle late receipts without mixing s
   await until(async()=> (await ledger()).spent===50000)
   assert.equal((await ledger()).held,0)
   console.log('One recovery probe, one backup, late receipt settled to INR 5')
+
+  // Lock the receipt row only after the gateway has reserved its maximum.
+  mode='hold'
+  const backupBefore=backup
+  const pending=fetch(hosts[0]+'/chat/completions',{method:'POST',headers:{
+    authorization:'Bearer '+b,'content-type':'application/json'},
+    body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Hello'}]})})
+  await until(async()=>held.length===3)
+  const reader=await scoped(pool,organizations[1],async db=>{
+    const locked=await db.query('SELECT id FROM attempts WHERE actual IS NULL FOR UPDATE')
+    assert.equal(locked.rowCount,1)
+    held[2].end(answer('A'))
+    const response=await pending
+    const stream=response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    const first=await stream.read()
+    assert.match(first.value??'',/"provider":"A"/)
+    assert.equal(response.headers.get('x-attempts'),'1')
+    return {stream,first:first.value}
+  })
+  let full=reader.first??''
+  for(;;){
+    const part=await reader.stream.read()
+    if(part.done) break
+    full+=part.value
+  }
+  assert.equal(full,answer('A'))
+  assert.equal(backup,backupBefore)
+  await until(async()=> (await ledger()).held===0)
+  assert.equal((await ledger()).spent,50000)
 })
 
 test('stale completions cannot close a tripped circuit or steal a recovery probe',async t=>{

@@ -18,6 +18,7 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
   for(const [index,url] of providers.entries()){
     if(end<=Date.now()||disconnect.aborted) break
     const name=index?'Mock B':'Mock A'
+    call.step?.(name+' circuit check')
     const report=access?.redis?await permit(access.redis,scope.org,index,deadlineMs).catch(()=>{
       throw new Denied(503,'routing_unavailable')
     }):undefined
@@ -27,8 +28,10 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       continue
     }
     let outcome:Outcome='neutral',started=false,writing=false,dispatched=false
+    let receipt:Promise<void>|undefined
     try{
-      const attempt=access?await admit(access.pool,scope,id,index,deadlineMs).catch(()=>{
+      call.step?.(name+' reserving')
+      const attempt=access?await admit(access.pool,scope,id,index,deadlineMs,()=>call.step?.(name+' connection')).catch(()=>{
         throw new Denied(503,'reservation_unavailable')
       }):undefined
       if(access&&!attempt) throw new Denied(402,'budget_exhausted')
@@ -54,7 +57,12 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
         method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
         body:JSON.stringify({...call.body,fault}),signal:transport,redirect:'error'
       }).then(async response=>{
-        await attempt?.confirm(response.headers).catch(()=>console.error(JSON.stringify({event:'usage_pending',id})))
+        call.step?.(name+' headers')
+        // The full reservation already committed. Start recording usage immediately
+        // but never mistake a local write delay for a silent upstream.
+        receipt=attempt?.confirm(response.headers)
+          .catch(()=>console.error(JSON.stringify({event:'usage_pending',id})))
+          .finally(()=>call.step?.(name+' receipt finished'))
         if(signal.aborted){
           await response.body?.cancel()
           throw Error('Response arrived late')
@@ -89,6 +97,9 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       if(!disconnect.aborted&&!writing) outcome='failed'
       if(started||disconnect.aborted) break
     }finally{
+      // Close a streamed request only after its write settles. Late receipts on
+      // timed-out calls keep their own hold and cannot delay the next attempt.
+      if(started) await receipt
       if(report) await report(outcome).catch(()=>console.error(JSON.stringify({event:'circuit_update_failed',id,index})))
       console.log(JSON.stringify({event:'route',id,index,outcome,started}))
     }
