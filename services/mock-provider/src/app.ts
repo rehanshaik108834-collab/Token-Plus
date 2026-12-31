@@ -1,3 +1,4 @@
+import {extract} from './meals.ts'
 import express from 'express'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -9,6 +10,13 @@ export function simulator(name: string, latency = 40) {
     if(attempt) res.set({'X-Attempt-ID':attempt,'X-Simulated-Charge':req.body.fault==='busy'?'0':'30000'})
     if (req.body.fault === 'busy') return void res.sendStatus(429)
     const question = req.body.messages[0].content
+    if(req.body.model==='meal-draft'){
+      const text=JSON.stringify(extract(question,name==='Mock A'))
+      res.type('text/event-stream')
+      await delay(latency)
+      res.end('data: '+JSON.stringify({provider:name,text})+'\n\ndata: [DONE]\n\n')
+      return
+    }
     const answer = /return|refund/i.test(question)
       ? 'You can return an unused item within 30 days. Open Orders and select Request return.'
       : 'Select an order in Orders to track a delivery or request a return.'
