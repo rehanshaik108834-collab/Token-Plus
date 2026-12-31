@@ -22,11 +22,14 @@ export async function authenticate(pool:pg.Pool,header?:string,acquired?:()=>voi
   const org=key.slice(3,39)
   if(!z.uuid().safeParse(org).success) return
   return scoped(pool,org,async db=>{
-    const {rows}=await db.query(`SELECT k.project_id,k.id,k.purpose,o.demo_until,p.faq_version,p.share_faq FROM virtual_keys k
+    // Reuse a statement per connection. Every execution checks the current
+    // tenant, key status and expiration. Never cache the authorization result.
+    const {rows}=await db.query({name:'tp-key-lookup-v1',values:[org,digest(key)],
+      text:`SELECT k.project_id,k.id,k.purpose,o.demo_until,p.faq_version,p.share_faq FROM virtual_keys k
       JOIN organizations o USING(org_id)
       JOIN projects p ON p.org_id=k.org_id AND p.id=k.project_id
       WHERE k.org_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires_at>now()
-      AND (demo_until IS NULL OR demo_until>now())`,[org,digest(key)])
+      AND (demo_until IS NULL OR demo_until>now())`})
     if(rows.length) return {org,purpose:rows[0].purpose,projectId:rows[0].project_id,keyId:rows[0].id,faqVersion:rows[0].faq_version,shareFaq:rows[0].share_faq,demo:!!rows[0].demo_until}
   },acquired)
 }

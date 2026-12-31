@@ -123,6 +123,14 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     return (await issue(db,org,projectId))!.key
   })))
   const budget=path+'/projects/'+projectId+'/budget'
+  // Exercise statement reuse on the same physical connection, including
+  // alternating organizations with an identical project id.
+  for(let i=0;i<12;i++){
+    const scope=await check(i%2?b:a)
+    assert.equal(scope?.org,created[i%2])
+    assert.equal(scope?.projectId,projectId)
+    assert.equal(await check(second.key),undefined)
+  }
   await request('reader',budget,{cap:0},403,'PUT')
   await request('admin',budget,{cap:500000},200,'PUT')
   const responses=await Promise.all([chat(a),chat(a)])
