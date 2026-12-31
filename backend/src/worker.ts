@@ -40,8 +40,18 @@ async function refunds(){
 }
 const jobs=refunds()
 try {
+  let retryMs=500
   while(!stopping) {
-    if (!await settleNext(db)) await wait(500)
+    try {
+      if (!await settleNext(db)) await wait(500)
+      retryMs=500
+    } catch {
+      // The previous transaction may have committed. Claim the next unprocessed
+      // row instead of replaying a saved amount against a balance.
+      console.error(JSON.stringify({event:'settlement_retry',retryMs}))
+      await wait(retryMs)
+      retryMs=Math.min(4000,retryMs*2)
+    }
   }
 } finally {
   stopping=true
