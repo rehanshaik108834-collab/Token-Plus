@@ -26,6 +26,10 @@ Stop on any nonzero exit. The migration container must exit successfully before 
 
 Only Caddy publishes ports. It can reach the gateway on ingress. The gateway and worker use the tools network for orders. Orders has a separate path to PostgreSQL. The simulators share only the providers network with the gateway. Internal networks limit reachability, while database roles and tool authorization still enforce access. The local stack uses test credentials and proxy-wide demo creation limits. Keep it private.
 
+## Optional two-gateway exercise
+
+Run the [horizontal scaling walkthrough](learning/scaling.md) to check HTTPS traffic distribution, shared budgets and limits, outage detection and rejoining. Return to one gateway before benchmarking, profiling or rolling back. The scale overlay uses two fixed upstream names.
+
 ## Measure separately
 
 Run with no builds or other load tests in progress. The Node client creates temporary synthetic organizations, bypasses the FAQ cache and verifies every stream. k6 checks sustained demo traffic with ordinary FAQ caching. Its HTTP duration measures the full response. See [measurements](BENCHMARK.md).

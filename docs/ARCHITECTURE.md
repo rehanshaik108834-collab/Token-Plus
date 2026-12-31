@@ -10,6 +10,8 @@ See [process boundaries](decisions/001-processes.md) and the [integration review
 
 ## Local runtime
 
+The optional [two-gateway rehearsal](learning/scaling.md) places two copies of the same Express app behind Caddy. Each gateway owns its connections and admission queues. Both use the same PostgreSQL ledger, Redis limits and FAQ entries. The proxy checks readiness independently and never replays a chat request.
+
 Compose builds one Node image for the Express gateway, settlement worker, schema migration job, sandbox orders service and two mock instances. PostgreSQL 17 stores holds and usage. Redis 7 stores short-lived request counters, token counters, stream leases and [public FAQ replay data](learning/faq.md). The current simulation sends no provider credentials.
 
 Run the migration job before starting workers. It serializes migration runners, records each SQL file's digest and refuses edited migrations. Add a new file for each schema change. Use plain DDL without embedded semicolons. The worker claims one usage report at a time with a row lock and settles it in one statement.

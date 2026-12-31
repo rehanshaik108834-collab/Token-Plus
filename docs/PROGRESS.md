@@ -98,6 +98,13 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 - [Local surge](admission-results.ndjson) accepted 128 of 200 submissions and refused 72 before dispatch. All ten follow-up calls succeeded. The ledger matched 138 successful requests with zero remaining holds.
 - All 1,800 measured streams in the separate comparisons completed. Repeat burst added p95 was 1072.16, 925.84 and 882.95 ms. Waiting now occurs mainly during admission. The 15 ms target remains open.
 
+### Local horizontal scaling
+
+- The [two-gateway rehearsal](learning/scaling.md) served eight competing requests through Caddy, split 4/4. One reservation succeeded, seven were denied and the ledger settled one charge.
+- Sixty FAQ requests split 30/30 with a single upstream call and a shared limit on request 61. Interrupted text produced no second attempt.
+- After the readiness checks stabilized, the surviving gateway handled four streams. The restored pair split four more 2/2. All eight charges settled with no remaining holds.
+- Scale-down, network isolation, local TLS and single-replica image rollback passed. On a repeat scale-down Docker Desktop returned an inspection error. Retrying restored one healthy gateway and the HTTPS and isolation checks passed again. This one-host test does not establish a throughput gain or continuity during a host outage.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
