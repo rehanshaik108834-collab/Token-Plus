@@ -35,4 +35,6 @@ See [management validation and roles](../backend/src/access/routes.ts), [refund 
 
 ## Failures
 
+Chat and meal drafts share [admission limits](learning/admission.md). A full organization queue returns 429 `tenant_queue_full`. A full gateway returns 503 `gateway_busy`. An expired admission window returns 503 `admission_timeout`. These three responses precede any provider call or budget reservation and include `Retry-After: 1`. Wait at least one second plus jitter before a bounded retry.
+
 Before streaming, application errors use `{"id":"…","error":"…"}`. Save `X-Request-ID` and `X-Trace-ID` for debugging. Correct malformed input (400), renew expired credentials (401), check project access (403), refresh state on conflicts (409), reduce large payloads (413) and back off on limits (429). A 503 or 504 can signal an unavailable dependency or deadline. Proxy errors may use a different format. Never automatically replay a financial operation with a new ID.

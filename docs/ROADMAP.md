@@ -79,6 +79,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] [Measure stage latency](learning/performance.md), compare pool sizes and verify settled balances during repeated 100-stream tests
 - [x] Reproduce slow receipt failover, prevent the extra call and test reservation rejection and idempotent receipt retry
 - [x] [Profile connection queues, PostgreSQL locks and timer delays](learning/queueing.md) under bursts and scheduled uncached arrivals
+- [x] [Bound waiting and protect tenant capacity](learning/admission.md) with deadline, disconnect, revocation, overload and ledger tests
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network

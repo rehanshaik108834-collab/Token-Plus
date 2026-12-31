@@ -43,6 +43,8 @@ The updated benchmark checks the recorded charge on every 100-stream gateway bat
 
 For separate 40 requests/s runs and optional local diagnostics, follow the [queueing experiment](learning/queueing.md).
 
+Run the [overload test](learning/admission.md) separately to check rejection reasons, recovery and charge matching under a 200-request surge.
+
 ## Rehearse recovery
 
 Run `node scripts/check-recovery.mjs` **only in tp-drill10**. It stops the database, restarts it, checks a pending hold and verifies that the same worker process settles the recorded usage once. The worker waits 0.5, 1, 2 and then 4 seconds between failed attempts. It rechecks the database for unprocessed work after each failure. Investigate repeated settlement_retry events even when the process looks healthy.

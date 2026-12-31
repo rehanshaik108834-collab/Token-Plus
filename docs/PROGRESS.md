@@ -92,6 +92,12 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 - With a prepared key lookup at 40 scheduled arrivals per second, added p95 was 16.51, 14.75 and 17.95 ms. At 100 concurrent streams with profiling off it was 1102.02, 423.98 and 640.20 ms. The 15 ms burst target remains unmet.
 - The burst queue peaked at 86–90 callers in profiled runs. Ten of 560 probes observed lock waits. We retained bound tenant parameters and the ten-connection pool. The profiler is disabled by default.
 
+### Backpressure and overload protection
+
+- [Bounded admission](learning/admission.md) covers chat and meal drafts. Verification is shared, followed by round-robin scheduling between authenticated organizations. Tests cover key revocation while queued, cancellation, expiry and retry hints.
+- [Local surge](admission-results.ndjson) accepted 128 of 200 submissions and refused 72 before dispatch. All ten follow-up calls succeeded. The ledger matched 138 successful requests with zero remaining holds.
+- All 1,800 measured streams in the separate comparisons completed. Repeat burst added p95 was 1072.16, 925.84 and 882.95 ms. Waiting now occurs mainly during admission. The 15 ms target remains open.
+
 ## Next milestone
 
-The historical 503s remain unexplained. Test sustained uncached arrivals on a dedicated host before selecting overload limits. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
+The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
