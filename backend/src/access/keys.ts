@@ -16,7 +16,7 @@ export async function issue(db:pg.PoolClient,org:string,projectId:string,purpose
   if(rows.length) return {id,key,projectId,expiresAt:rows[0].expires_at}
 }
 
-export async function authenticate(pool:pg.Pool,header?:string){
+export async function authenticate(pool:pg.Pool,header?:string,acquired?:()=>void){
   const key=header?.match(/^Bearer (tp_[\da-f-]{36}\.[\w-]{43})$/i)?.[1]
   if(!key) return
   const org=key.slice(3,39)
@@ -28,5 +28,5 @@ export async function authenticate(pool:pg.Pool,header?:string){
       WHERE k.org_id=$1 AND digest=$2 AND revoked_at IS NULL AND expires_at>now()
       AND (demo_until IS NULL OR demo_until>now())`,[org,digest(key)])
     if(rows.length) return {org,purpose:rows[0].purpose,projectId:rows[0].project_id,keyId:rows[0].id,faqVersion:rows[0].faq_version,shareFaq:rows[0].share_faq,demo:!!rows[0].demo_until}
-  })
+  },acquired)
 }

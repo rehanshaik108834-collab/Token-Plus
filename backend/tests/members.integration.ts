@@ -211,12 +211,17 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     assert.deepEqual(Object.keys(JSON.parse(line)).sort(),['durationMs','event','id','level','method','outcome','status','trace'])
     for(const secret of [example.apiKey,replacement.apiKey,sealed]) assert.equal(line.includes(secret),false)
   }
-  logs.mock.restore()
   // Disconnect only this test's Redis client. Authenticated traffic must fail closed.
   redis.destroy()
   const offline=await chat(b)
   assert.equal(offline.status,503)
   assert.equal((await offline.json()).error,'traffic_check_unavailable')
+  const failure=logs.mock.calls.map(c=>JSON.parse(String(c.arguments[0])))
+    .find(r=>r.outcome==='traffic_check_unavailable')
+  assert.deepEqual(Object.keys(failure).sort(),['durationMs','event','id','level','method','outcome','stage','status','trace','waiting'])
+  assert.equal(failure.stage,'limits started')
+  assert.ok(Number.isInteger(failure.waiting)&&failure.waiting>=0)
+  logs.mock.restore()
   const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)

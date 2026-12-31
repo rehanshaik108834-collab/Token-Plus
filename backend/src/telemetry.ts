@@ -41,7 +41,8 @@ export function observe(pool?:pg.Pool):RequestHandler{
       span.setAttributes({status,outcome})
       span.end()
       if(['POST','PUT','DELETE'].includes(req.method))
-        log.info({event:'request',id,trace,method:req.method,status,durationMs:elapsed,outcome})
+        log.info({event:'request',id,trace,method:req.method,status,durationMs:elapsed,outcome,
+          ...(scope&&status>=500?{stage:events.at(-1)?.event,waiting:pool?.waitingCount}:{})})
       if(!scope||!pool) return
       count.add(1,{route,outcome})
       latency.record(elapsed,{route})

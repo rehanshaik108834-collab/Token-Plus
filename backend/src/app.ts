@@ -48,9 +48,11 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const end = Date.now()+deadlineMs
     const call={providers,access,scope,id,end,deadlineMs,shared,fault,step:res.locals.step,...safe}
     if(access){
+      call.step('limits started')
       const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs,shared).catch(()=>{
         throw new Denied(503,'traffic_check_unavailable')
       })
+      call.step('limits checked')
       if(typeof allowed==='string') throw new Denied(429,'project_'+allowed+'_limit')
       const release=()=>void allowed.release().catch(()=>console.error(JSON.stringify({event:'lease_expiry_pending',id})))
       if(res.destroyed) return release()

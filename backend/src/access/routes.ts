@@ -88,7 +88,8 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     res.json(demo)
   })
   routes.post(['/chat/completions','/meals/drafts'],async(req,res,next)=>{
-    const scope=await authenticate(access.pool,req.get('authorization'))
+    res.locals.step('key lookup')
+    const scope=await authenticate(access.pool,req.get('authorization'),()=>res.locals.step('key connection'))
     if(!scope) throw new Denied(401,'invalid_key')
     const meals=req.path.toLowerCase().startsWith('/meals/')
     if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
