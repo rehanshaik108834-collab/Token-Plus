@@ -96,7 +96,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   await request('dev',keys+'/'+rotated.id+'/rotate',{},403)
   await request('dev',keys,undefined,403)
   const active=await request('admin',keys)
-  assert.deepEqual(active,[{id:rotated.id,expiresAt:rotated.expiresAt}])
+  assert.deepEqual(active,[{id:rotated.id,purpose:'chat',expiresAt:rotated.expiresAt}])
   await request('admin',keys+'/'+active[0].id+'/revoke',{})
   assert.deepEqual(await request('admin',keys),[])
   assert.equal(await authenticate(pool,'Bearer '+rotated.key),undefined)

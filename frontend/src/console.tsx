@@ -7,7 +7,7 @@ const redirectUri=location.origin+'/console'
 type Membership={org:string;name:string;role:string}
 type Profile={subject:string;canCreate:boolean;organizations:Membership[]}
 type Project={id:string;name:string}
-type Key={id:string;expiresAt:string}
+type Key={id:string;purpose:string;expiresAt:string}
 
 async function api(path:string,body?:unknown,method=body?'POST':'GET'){
   await client.updateToken(30)
@@ -125,8 +125,8 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
   }
   React.useEffect(()=>{void run(()=>refresh())},[])
   const path=base+'/projects/'+project
-  async function changeKey(action:string){
-    const result=await api(path+'/keys'+action,{})
+  async function changeKey(action:string,meals=false){
+    const result=await api(path+'/keys'+action,meals?{purpose:'meals'}:{})
     await loadKeys(project)
     setSecret(result.key||'')
   }
@@ -150,11 +150,12 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
       </div>}
       {manage&&project&&<>
         <h3>Application keys</h3>
-        {keys.map(k=><div className="keyrow" key={k.id}><code>{k.id} · expires {new Date(k.expiresAt).toLocaleDateString()}</code>
+        {keys.map(k=><div className="keyrow" key={k.id}><code>{k.purpose} · {k.id} · expires {new Date(k.expiresAt).toLocaleDateString()}</code>
           {['rotate','revoke'].map(op=><button key={op} className="quiet" onClick={()=>{
             if(confirm('Immediately '+op+' this key? Applications using it will lose access.')) void run(()=>changeKey('/'+k.id+'/'+op))
           }}>{op}</button>)}</div>)}
         <button onClick={()=>run(()=>changeKey(''))}>Issue key</button>
+        <button className="quiet" onClick={()=>run(()=>changeKey('',true))}>Issue Nutrivo key</button>
         {secret&&<div className="result">Save this key now<code data-testid="secret">{secret}</code><button className="quiet" onClick={()=>setSecret('')}>Hide key</button></div>}
       </>}
     </div>

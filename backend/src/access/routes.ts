@@ -84,9 +84,11 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     })
     res.json(demo)
   })
-  routes.post('/chat/completions',async(req,res,next)=>{
+  routes.post(['/chat/completions','/meals/drafts'],async(req,res,next)=>{
     const scope=await authenticate(access.pool,req.get('authorization'))
     if(!scope) throw new Denied(401,'invalid_key')
+    const meals=req.path.toLowerCase().startsWith('/meals/')
+    if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
     res.locals.scope=scope
     next()
   })
@@ -267,13 +269,14 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
   const keys=base+'/projects/:project/keys'
   routes.get(keys,action(developers,async({db,org,params})=>{
     const project=parse(z.uuid(),params.project)
-    const result=await db.query(`SELECT id,expires_at AS "expiresAt" FROM virtual_keys
+    const result=await db.query(`SELECT id,purpose,expires_at AS "expiresAt" FROM virtual_keys
       WHERE org_id=$1 AND project_id=$2 AND revoked_at IS NULL AND expires_at>now()
       ORDER BY expires_at,id`,[org,project])
     return result.rows
   }))
-  routes.post(keys,action(developers,async({db,org,params})=>{
-    const result=await issue(db,org,parse(z.uuid(),params.project))
+  routes.post(keys,action(developers,async({db,org,params,body})=>{
+    const {purpose}=parse(z.strictObject({purpose:z.enum(['chat','meals']).default('chat')}),body??{})
+    const result=await issue(db,org,parse(z.uuid(),params.project),purpose)
     if(!result) throw new Denied(404,'project_missing')
     return result
   }))
@@ -281,11 +284,11 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     routes.post(keys+'/:id/'+operation,action(developers,async({db,org,params})=>{
       const project=parse(z.uuid(),params.project)
       const result=await db.query(`UPDATE virtual_keys SET revoked_at=now()
-        WHERE org_id=$1 AND project_id=$2 AND id=$3 AND revoked_at IS NULL`,
+        WHERE org_id=$1 AND project_id=$2 AND id=$3 AND revoked_at IS NULL RETURNING purpose`,
         [org,project,parse(z.uuid(),params.id)])
       if(!result.rowCount) throw new Denied(404,'key_missing')
       if(operation==='revoke') return {revoked:true}
-      const replacement=await issue(db,org,project)
+      const replacement=await issue(db,org,project,result.rows[0].purpose)
       if(!replacement) throw new Denied(404,'project_missing')
       return replacement
     }))
