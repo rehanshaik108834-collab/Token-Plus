@@ -1,6 +1,6 @@
 # Progress
 
-Six complete phases (2 through 5, 7 and 8), three partial phases and one pending. See the [roadmap](ROADMAP.md) for task status.
+Seven complete phases (2 through 5 and 7 through 9), two partial phases and one pending. See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -12,7 +12,7 @@ Six complete phases (2 through 5, 7 and 8), three partial phases and one pending
 | 6 | [Partial · Local routing verified](learning/routing.md) | Live Groq to Gemini switch deferred |
 | 7 | [Complete · Sandbox agent and refunds](learning/refunds.md) | Crash recovery and single balance change verified locally |
 | 8 | [Complete · Local Nutrivo integration](learning/nutrivo.md) | Separate client branch for review. Live models remain deferred |
-| 9 | React inspector and workspace console with refund inbox | Usage, alerts and traces |
+| 9 | [Complete · Console and local demo](learning/activity.md) | Local monitoring verified. Public hosting remains in Phase 10 |
 | 10 | Pending | Benchmark and deploy |
 
 ## Phase 2 evidence
@@ -64,6 +64,13 @@ Six complete phases (2 through 5, 7 and 8), three partial phases and one pending
 - The [cross-app test](../scripts/check-nutrivo.mjs) used a disposable MongoDB database and [Nutrivo feature branch](https://github.com/rehanshaik108834-collab/Nutrivo/tree/feature/token-plus-meals). Concurrent confirmations saved one text meal. Expired, incomplete, altered and cross-user requests failed. Chrome saved a confirmed text meal and a photo with a stubbed Gemini response. Three previews produced three simulated charges.
 - On 16 separate synthetic examples, Mock A matched 16 and Mock B matched 11. See the [evaluation and limitations](learning/nutrivo.md#simulator-comparison). The comparison covers deterministic parsing only.
 
+## Phase 9 evidence
+
+- The [demo exercise](../scripts/check-demo.mjs) verified a primary timeout, interrupted output, missing receipt, provider throttling and a double outage. It checked attempts, held funds, settled costs, trace search and an exhausted budget. Two demo workspaces and one invited workspace stayed isolated.
+- The worker retried one confirmed unchanged refund. After expiry, the second demo key failed and the order was removed. Chrome verified trace lookup, a cache hit, a rejected refund and the budget alert. The [signed-in test](../scripts/check-login.mjs) searched a meal trace.
+- The [membership test](../backend/tests/members.integration.ts) now uses the CI gateway deadline and requires the terminal stream marker. A shorter test deadline previously interrupted an otherwise healthy slow response.
+- The optional [monitoring exercise](../scripts/check-monitor.mjs) verified all four Grafana panels through Prometheus. Request history is asynchronous. The authoritative spending record is separate.
+
 ## Next milestone
 
-Phase 9 covers usage history, alerts, request traces and isolated demo controls. Paid dispatch remains disabled.
+Phase 10 covers the gateway overhead benchmark, restore and rollback checks, resource limits, deployment and release documentation. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

@@ -67,8 +67,9 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Connect workspace creation, invitations, developer assignments and key management
 - [x] Show project balances, cap editing and missing receipt review
 - [x] Connect refund inbox and approval history
-- [ ] Connect usage history, alerts and traces
-- [ ] Test isolated public demos with no live access
+- [x] Connect usage history, alerts and traces
+- [x] Test isolated public demos with no live access
+- [x] Verify local Prometheus and Grafana dashboards against gateway traffic
 
 ## 10. Release
 

@@ -4,6 +4,10 @@
 
 An Express and TypeScript gateway for controlling AI usage. This checkpoint is a **local simulation**. It uses sample answers, requires no provider keys and has no production authentication. Keep it on localhost.
 
+## Interactive demo
+
+Start the [local stack](#try-browser-sign-in) and open the [15-minute demo](http://127.0.0.1:4210/demo). Choose **Primary timeout**, run the request and expand the trace. Check the provider attempts, remaining budget and unresolved charge. The [activity walkthrough](docs/learning/activity.md) also covers the sandbox refund, alerts and optional Grafana dashboard.
+
 ## Try browser sign-in
 
 Run `docker compose -f compose.yaml -f compose.identity.yaml up -d --build --wait` and allow Keycloak time to start. Open [the console](http://127.0.0.1:4210/console) and use the [local test accounts and invitation walkthrough](docs/learning/tenant-access.md#sign-in-to-the-local-console). These public test accounts are for synthetic data on localhost only. With Chrome installed, run `node scripts/check-login.mjs` after installing dependencies to exercise both roles. Use the same two Compose files when restarting this stack.

@@ -15,3 +15,9 @@ Compose builds one Node image for the Express gateway, settlement worker, schema
 Run the migration job before starting workers. It serializes migration runners, records each SQL file's digest and refuses edited migrations. Add a new file for each schema change. Use plain DDL without embedded semicolons. The worker claims one usage report at a time with a row lock and settles it in one statement.
 
 GET /health checks the process. GET /ready checks configured dependencies. POST request logs contain request ID, status and duration. Request bodies stay out of the logs. The gateway stops accepting traffic on shutdown and allows connections up to eight seconds to drain.
+
+## Activity and monitoring
+
+[Project activity](learning/activity.md) combines asynchronous request history with the authoritative attempt ledger. Each organization and project has a separate history scope. The authenticated management routes restrict access to owners, auditors and assigned developers. The demo API derives scope from the temporary key. Only an active sandbox can use failure controls or approve the sample retry.
+
+Pino records request metadata. OpenTelemetry spans supply trace identifiers and timing events. The optional [monitoring stack](../compose.monitor.yaml) collects aggregate gateway metrics over the private Compose network. Keep Prometheus and Grafana viewer ports on loopback.
