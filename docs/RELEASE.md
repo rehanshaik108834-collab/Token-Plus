@@ -41,6 +41,8 @@ To repeat without the 1.5 s inter-batch delay, add `-e TP_BACK_TO_BACK=1` before
 
 The updated benchmark checks the recorded charge on every 100-stream gateway batch, then waits for ten settled budgets. See the [performance walkthrough](learning/performance.md) for expected totals and diagnostics. Use a new tag for each candidate.
 
+For separate 40 requests/s runs and optional local diagnostics, follow the [queueing experiment](learning/queueing.md).
+
 ## Rehearse recovery
 
 Run `node scripts/check-recovery.mjs` **only in tp-drill10**. It stops the database, restarts it, checks a pending hold and verifies that the same worker process settles the recorded usage once. The worker waits 0.5, 1, 2 and then 4 seconds between failed attempts. It rechecks the database for unprocessed work after each failure. Investigate repeated settlement_retry events even when the process looks healthy.

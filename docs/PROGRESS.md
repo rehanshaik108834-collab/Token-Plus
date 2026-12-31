@@ -86,6 +86,12 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 - Median unpaced added p95 changed from 1653.91 to 1619.35 ms. The results remain variable and above 15 ms. A 20-connection experiment did not consistently help, so the pool stays at ten.
 - Local regression checks passed, including management log privacy, tenant budgets, routing, worker restart, Chrome sign-in, demo isolation and all four monitoring panels. Docker timeouts and an interrupted demo required rerunning the affected checks. The original timeouts were retained.
 
+### Queueing and arrival-rate follow-up
+
+- [Local profiling](learning/queueing.md) recorded database lock waits, connection queues and event-loop delay. Eight comparisons passed 4,800 measured streams and verified 3,360 charges including additional test traffic. See the [batch data](profile-results.ndjson).
+- With a prepared key lookup at 40 scheduled arrivals per second, added p95 was 16.51, 14.75 and 17.95 ms. At 100 concurrent streams with profiling off it was 1102.02, 423.98 and 640.20 ms. The 15 ms burst target remains unmet.
+- The burst queue peaked at 86–90 callers in profiled runs. Ten of 560 probes observed lock waits. We retained bound tenant parameters and the ten-connection pool. The profiler is disabled by default.
+
 ## Next milestone
 
-The historical 503s remain unexplained. Correlate connection queues, locks and event-loop delays on a controlled host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
+The historical 503s remain unexplained. Test sustained uncached arrivals on a dedicated host before selecting overload limits. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
