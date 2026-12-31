@@ -1,3 +1,4 @@
+import {meals} from './meals.ts'
 import {prepare,faqKey} from './faq/privacy.ts'
 import {dispatch} from './faq/dispatch.ts'
 import {share,send} from './faq/share.ts'
@@ -28,6 +29,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const external=express.Router()
     app.use('/v1',management(access,external))
     app.use(external)
+    app.post('/v1/meals/drafts',meals(access,providers,deadlineMs))
   }
   app.get('/health', (_,res) => {res.json({status:'ok', mode:'simulation'})})
   app.post('/v1/chat/completions', async (req,res) => {

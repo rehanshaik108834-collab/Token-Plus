@@ -7,7 +7,7 @@ import {events} from './events.ts'
 
 type Call={
   providers:[string,string]; access?:Access; scope:Project; id:string
-  deadlineMs:number; end:number; body:Chat; replacements:Map<string,string>
+  deadlineMs:number; end:number; body:Omit<Chat,'model'>&{model:'support'|'meal-draft'}; replacements:Map<string,string>
 }
 
 export async function dispatch(call:Call,disconnect:AbortSignal,

@@ -30,6 +30,7 @@ jobs:
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/budget.integration.ts
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/faq.integration.ts
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/routing.integration.ts
+      - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/meals.integration.ts
       - run: node scripts/check-refunds.mjs
       - run: node scripts/check-stack.mjs
       - name: Verify Keycloak sign-in and workspace access in Chrome

@@ -77,9 +77,18 @@ try {
   await owner.getByText('Disable sharing',{exact:true}).click()
   await owner.getByText('Enable sharing',{exact:true}).click()
   await owner.getByText('Disable sharing',{exact:true}).waitFor()
-  await owner.getByLabel('New cap in rupees').fill('8')
+  await owner.getByText('Issue Nutrivo key',{exact:true}).click()
+  await owner.getByTestId('secret').waitFor()
+  const mealKey=await owner.getByTestId('secret').innerText()
+  const preview=await fetch(new URL('/v1/meals/drafts',consoleUrl),{method:'POST',
+    headers:{authorization:'Bearer '+mealKey,'content-type':'application/json'},
+    body:JSON.stringify({description:'two idlis and some sambar'})})
+  assert.equal(preview.status,200)
+  assert.deepEqual((await preview.json()).questions,['How much sambar?'])
+  await owner.getByText('Hide key',{exact:true}).click()
+  await owner.getByLabel('New cap in rupees').fill('11')
   await owner.getByText('Update cap',{exact:true}).click()
-  await owner.locator('[data-testid=budget-cap]',{hasText:'₹8'}).waitFor()
+  await owner.locator('[data-testid=budget-cap]',{hasText:'₹11'}).waitFor()
   const subject=await dev.getByTestId('subject').innerText()
   await owner.getByLabel('Recipient account ID').fill(subject)
   await owner.getByText('Create invitation',{exact:true}).click()
@@ -129,11 +138,11 @@ try {
   for(let i=0;i<15;i++){
     await owner.getByText('Refresh budget').click()
     await new Promise(resolve=>setTimeout(resolve,250))
-    if(await owner.getByTestId('budget-spent').innerText()==='₹3') break
+    if(await owner.getByTestId('budget-spent').innerText()==='₹6') break
   }
   assert.equal(await owner.getByTestId('budget-available').innerText(),'₹5')
   assert.equal(await owner.getByTestId('budget-held').innerText(),'₹0')
-  console.log('Browser cap INR 8, developer chat settled INR 3, next attempt denied')
+  console.log('Browser cap INR 11, meal and chat settled INR 6, next attempt denied')
   assert.equal(await again.getByText('Provider credentials').count(),0)
   await owner.getByLabel('Developer account ID').fill(subject)
   await owner.getByLabel('Permission').selectOption('remove')
