@@ -1,3 +1,5 @@
+import {demoRoutes} from '../demo.ts'
+import {activity} from '../activity.ts'
 import {agent,inbox,decide,decision,contextSchema} from '../agent/tools.ts'
 import type {Tool} from '../agent/client.ts'
 import type {createClient} from 'redis'
@@ -25,7 +27,7 @@ function parse<T>(schema:z.ZodType<T>,input:unknown) {
   if(!result.success) throw new Denied(400,'invalid_request')
   return result.data
 }
-export type Context={db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
+export type Context={search?:unknown;db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
 
 export function management(access:Access,external?:ReturnType<typeof Router>){
   const routes=Router()
@@ -62,13 +64,14 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
               [org,parse(z.uuid(),params.project),actor.issuer,actor.subject])
             if(!grant.rowCount) throw new Denied(403,'project_forbidden')
           }
-          return task({db,org,actor,role,body:req.body,params})
+          return task({db,org,actor,role,body:req.body,params,search:req.query.search})
         })
         if(result===undefined) res.sendStatus(202)
         else res.json(result)
       } catch(error){ next(error) }
     }
   }
+  demoRoutes(routes,access)
   routes.post('/demo',async(req,res)=>{
     if(!access.allowDemo) throw new Denied(503,'demo_unavailable')
     if(!await access.allowDemo(req.ip??'unknown')) throw new Denied(429,'demo_limit')
@@ -90,6 +93,7 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     const meals=req.path.toLowerCase().startsWith('/meals/')
     if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
     res.locals.scope=scope
+    res.locals.step('key verified')
     next()
   })
   const owner=['owner']
@@ -102,6 +106,8 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     return {org}
   }))
   const base='/organizations/:org'
+  routes.get(base+'/projects/:project/activity',action([...developers,'auditor'],ctx=>
+    activity(ctx.db,access,ctx.org,ctx.params.project,ctx.search)))
   const approvals=base+'/projects/:project/refunds'
   routes.get(base+'/projects/:project/runs',action([...developers,'reviewer','auditor'],async({db,org,params,actor,role})=>{
     return (await db.query(`SELECT id,calls,cost,COALESCE(stopped,CASE WHEN expires<=now() THEN 'time_limit' ELSE 'active' END) AS state

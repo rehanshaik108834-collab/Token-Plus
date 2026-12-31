@@ -30,7 +30,7 @@ export function meals(access:Access,providers:[string,string],deadlineMs:number)
     if(res.destroyed) controller.abort()
     let text='',done=false
     try{
-      await dispatch({access,providers,scope,id,end,deadlineMs,body:{...safe.body,model:'meal-draft'},
+      await dispatch({step:res.locals.step,access,providers,scope,id,end,deadlineMs,body:{...safe.body,model:'meal-draft'},
         replacements:safe.replacements},controller.signal,async frame=>{
         if(frame==='data: [DONE]\n\n') done=true
         else text+=JSON.parse(String(frame).slice(6)).text

@@ -6,6 +6,7 @@ import type {Project} from '../access/traffic.ts'
 import {events} from './events.ts'
 
 type Call={
+  fault?:string;step?:(event:string)=>void
   providers:[string,string]; access?:Access; scope:Project; id:string
   deadlineMs:number; end:number; body:Omit<Chat,'model'>&{model:'support'|'meal-draft'}; replacements:Map<string,string>
 }
@@ -16,10 +17,12 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
   let sent=0
   for(const [index,url] of providers.entries()){
     if(end<=Date.now()||disconnect.aborted) break
+    const name=index?'Mock B':'Mock A'
     const report=access?.redis?await permit(access.redis,scope.org,index,deadlineMs).catch(()=>{
       throw new Denied(503,'routing_unavailable')
     }):undefined
     if(access?.redis&&!report){
+      call.step?.(name+' skipped by circuit')
       console.log(JSON.stringify({event:'circuit_skip',id,index}))
       continue
     }
@@ -34,11 +37,13 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
         await attempt?.cancelBeforeDispatch()
         break
       }
+      call.step?.(name+' reserved')
       dispatched=true
       sent++
       // Keep a silent primary eligible to deliver a receipt until the original
       // deadline. The losing response can never write to the client.
-      const timeout=AbortSignal.timeout(index?remaining:Math.ceil(remaining/2))
+      const fault=index&&call.fault!=='outage'?undefined:call.fault
+      const timeout=AbortSignal.timeout(index?remaining:Math.min(fault==='timeout'?300:remaining,Math.ceil(remaining/2)))
       const signal=AbortSignal.any([timeout,disconnect])
       const stop=new AbortController()
       signal.addEventListener('abort',()=>{
@@ -47,7 +52,7 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       const transport=AbortSignal.any([AbortSignal.timeout(remaining),stop.signal])
       const request=fetch(url+'/chat',{
         method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
-        body:JSON.stringify(call.body),signal:transport,redirect:'error'
+        body:JSON.stringify({...call.body,fault}),signal:transport,redirect:'error'
       }).then(async response=>{
         await attempt?.confirm(response.headers).catch(()=>console.error(JSON.stringify({event:'usage_pending',id})))
         if(signal.aborted){
@@ -58,6 +63,7 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       })
       const expired=new Promise<never>((_,reject)=>signal.addEventListener('abort',()=>reject(Error('Deadline')),{once:true}))
       const upstream=await Promise.race([request,expired])
+      call.step?.(name+' HTTP '+upstream.status)
       if(!upstream.ok||!upstream.body){
         await upstream.body?.cancel().catch(()=>{})
         if(upstream.status===429) outcome=retryDelay(upstream.headers.get('retry-after'))
@@ -68,15 +74,18 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       const reader=upstream.body.pipeThrough(new TransformStream(),{signal})
       for await(const chunk of events(reader,call.replacements)){
         signal.throwIfAborted()
+        if(!started) call.step?.(name+' first output')
         started=true
         writing=true
         await write(chunk,sent,signal)
         writing=false
       }
+      call.step?.(name+' completed')
       outcome='ok'
       return
     }catch(error){
       if(!dispatched||error instanceof Denied) throw error
+      call.step?.(name+(disconnect.aborted?' cancelled':started?' interrupted':' failed before output'))
       if(!disconnect.aborted&&!writing) outcome='failed'
       if(started||disconnect.aborted) break
     }finally{

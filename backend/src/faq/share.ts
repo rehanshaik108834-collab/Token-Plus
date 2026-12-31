@@ -45,6 +45,7 @@ const leave=`
 export async function send(res:Response,data:string|Uint8Array,attempt:number,signal:AbortSignal){
   if(signal.aborted||res.destroyed) throw Error('Reader gone')
   if(!res.headersSent) res.set({'Content-Type':'text/event-stream','X-Attempts':String(attempt)})
+  if(data===done&&res.locals) res.locals.complete=true
   if(!res.write(data)){
     const drain=AbortSignal.any([signal,AbortSignal.timeout(1500)])
     try{await once(res,'drain',{signal:drain})}
@@ -65,6 +66,7 @@ export async function share(redis:Redis,key:string,id:string,res:Response,deadli
   res.once('close',stop)
   if(res.destroyed) stop()
   res.set('X-FAQ-Cache',state)
+  res.locals.step('FAQ '+state)
 
   async function pump(){
     const upstream=new AbortController()

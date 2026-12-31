@@ -7,7 +7,9 @@ export function simulator(name: string, latency = 40) {
   app.use(express.json({limit:'16kb'}))
   app.post('/chat', async (req, res) => {
     const attempt=req.get('X-Attempt-ID')
-    if(attempt) res.set({'X-Attempt-ID':attempt,'X-Simulated-Charge':req.body.fault==='busy'?'0':'30000'})
+    if(req.body.fault==='timeout'){await delay(800);return void res.sendStatus(504)}
+    if(req.body.fault==='outage') return void res.sendStatus(503)
+    if(attempt&&req.body.fault!=='missing') res.set({'X-Attempt-ID':attempt,'X-Simulated-Charge':req.body.fault==='busy'?'0':'30000'})
     if (req.body.fault === 'busy') return void res.sendStatus(429)
     const question = req.body.messages[0].content
     if(req.body.model==='meal-draft'){

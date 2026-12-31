@@ -1,3 +1,4 @@
+import {observe} from './telemetry.ts'
 import {meals} from './meals.ts'
 import {prepare,faqKey} from './faq/privacy.ts'
 import {dispatch} from './faq/dispatch.ts'
@@ -14,12 +15,9 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
   app.use((req,res,next)=>{
     const id=randomUUID()
     res.set({'X-Request-ID':id,'Cache-Control':'no-store'})
-    const start=Date.now()
-    if (['POST','PUT','DELETE'].includes(req.method)) res.once('finish',()=>console.log(JSON.stringify({
-      event:'request',id,method:req.method,status:res.statusCode,durationMs:Date.now()-start
-    })))
     next()
   })
+  app.use(observe(access?.pool))
   app.get('/ready',async (_,res)=>{
     const ok=await ready().catch(()=>false)
     res.status(ok?200:503).json({ready:ok})
@@ -39,10 +37,16 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const safe=prepare(parsed.data)
     if(!safe) throw new Denied(400,'restricted_input')
     const scope=res.locals.scope
-    const shared=!!(access?.redis&&safe.eligible&&scope.shareFaq&&
+    const fault=req.get('X-Demo-Fault')
+    if(fault){
+      if(!scope?.demo) throw new Denied(403,'demo_only')
+      if(!['timeout','interrupt','missing','outage','busy'].includes(fault)) throw new Denied(400,'invalid_fault')
+      res.locals.fault=fault
+    }
+    const shared=!!(!fault&&access?.redis&&safe.eligible&&scope.shareFaq&&
       !/no-cache|no-store/i.test(req.get('cache-control')??''))
     const end = Date.now()+deadlineMs
-    const call={providers,access,scope,id,end,deadlineMs,shared,...safe}
+    const call={providers,access,scope,id,end,deadlineMs,shared,fault,step:res.locals.step,...safe}
     if(access){
       const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs,shared).catch(()=>{
         throw new Denied(503,'traffic_check_unavailable')
@@ -74,6 +78,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
   const errors:express.ErrorRequestHandler=(err,_,res,next)=>{
     if(res.headersSent) return next(err)
     if(err instanceof Denied) {
+      res.locals.reason=err.message
       res.status(err.status).json({id:res.get('X-Request-ID'),error:err.message})
       return
     }

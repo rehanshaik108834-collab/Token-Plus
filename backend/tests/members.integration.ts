@@ -24,7 +24,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.ok(vault)
   const access:import('../src/access/routes.ts').Access={pool,vault,allowChat:chatLimit(redis,1),
     allowDemo:async()=>true,bootstrap:'admin',verify:async subject=>({subject,issuer:'test'})}
-  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],10000,async()=>true,access)
+  const app=gateway([process.env.MOCK_A!,process.env.MOCK_B!],40000,async()=>true,access)
   const server=app.listen(0,'127.0.0.1')
   const created:string[]=[]
   t.after(async()=>{
@@ -127,7 +127,8 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   await request('admin',budget,{cap:500000},200,'PUT')
   const responses=await Promise.all([chat(a),chat(a)])
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,429])
-  await Promise.all(responses.map(r=>r.text()))
+  const bodies=await Promise.all(responses.map(r=>r.text()))
+  assert.match(bodies[responses.findIndex(r=>r.ok)],/\[DONE\]/)
   const state=await request('admin',budget)
   assert.equal(state.cap,500000)
   assert.ok(state.spent===30000||state.held===80000)
@@ -144,6 +145,18 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
     assert.equal(await redis.get(counter),i===0?'3':'1')
     assert.ok(await redis.ttl(counter)>0)
   }
+  const activity=path+'/projects/'+projectId+'/activity'
+  await request('dev',activity,undefined,403)
+  await request('eve',activity,undefined,403)
+  await request('reader',activity+'?search=malformed',undefined,400)
+  const data=await request('reader',activity)
+  assert.equal(data.totals.requests,3)
+  assert.equal(data.totals.errors,2)
+  assert.equal(data.routes[0].calls,1)
+  assert.ok(!JSON.stringify(data).includes('Hello'))
+  const foreign=otherChat.headers.get('x-trace-id')
+  assert.deepEqual((await request('reader',activity+'?search='+foreign)).history,[])
+  assert.deepEqual((await request('admin',path+'/projects/'+other.id+'/activity')).history,[])
   const logs=t.mock.method(console,'log',()=>{})
   const endpoint=path+'/providers/groq'
   const gemini=path+'/providers/gemini'
@@ -195,7 +208,7 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   const lines=logs.mock.calls.map(c=>String(c.arguments[0]))
   assert.ok(lines.some(line=>JSON.parse(line).method==='PUT'))
   for(const line of lines){
-    assert.deepEqual(Object.keys(JSON.parse(line)).sort(),['durationMs','event','id','method','status'])
+    assert.deepEqual(Object.keys(JSON.parse(line)).sort(),['durationMs','event','id','level','method','outcome','status','trace'])
     for(const secret of [example.apiKey,replacement.apiKey,sealed]) assert.equal(line.includes(secret),false)
   }
   logs.mock.restore()
