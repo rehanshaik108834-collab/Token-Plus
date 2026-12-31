@@ -1,0 +1,57 @@
+import {TracerProvider} from '@opentelemetry/sdk-trace'
+import {MeterProvider} from '@opentelemetry/sdk-metrics'
+import {PrometheusExporter} from '@opentelemetry/exporter-prometheus'
+import {pino} from 'pino'
+import type {RequestHandler} from 'express'
+import type pg from 'pg'
+import {scoped} from './access/tenant.ts'
+
+const tracer=new TracerProvider({}).getTracer('token-plus.gateway')
+const log=pino({base:null,timestamp:false},{write:line=>console.log(line.trimEnd())})
+let meter=new MeterProvider({})
+export function startMetrics(){
+  meter=new MeterProvider({readers:[new PrometheusExporter({port:9464,host:'0.0.0.0'})]})
+  return ()=>meter.shutdown()
+}
+export function observe(pool?:pg.Pool):RequestHandler{
+  const metrics=meter.getMeter('token-plus')
+  const count=metrics.createCounter('tp_gateway_requests')
+  const latency=metrics.createHistogram('tp_gateway_duration_ms')
+  return (req,res,next)=>{
+    const start=Date.now()
+    const id=res.get('X-Request-ID')!
+    const span=tracer.startSpan('gateway.request')
+    const trace=span.spanContext().traceId
+    const events:{event:string;ms:number}[]=[]
+    res.set('X-Trace-ID',trace)
+    res.locals.step=(event:string)=>{
+      if(!span.isRecording()) return
+      const ms=Date.now()-start
+      events.push({event,ms})
+      span.addEvent(event,{ms})
+    }
+    res.once('close',()=>{
+      const elapsed=Date.now()-start
+      const status=res.statusCode
+      const scope=res.locals.scope
+      const route=scope?.purpose==='meals'?'meals':'chat'
+      const cache=res.get('X-FAQ-Cache')??'none'
+      const outcome=!res.writableFinished?'disconnected':status>=400?res.locals.reason??'error':
+        scope&&route==='chat'&&!res.locals.complete?'incomplete':'complete'
+      span.setAttributes({status,outcome})
+      span.end()
+      if(['POST','PUT','DELETE'].includes(req.method))
+        log.info({event:'request',id,trace,method:req.method,status,durationMs:elapsed,outcome})
+      if(!scope||!pool) return
+      count.add(1,{route,outcome})
+      latency.record(elapsed,{route})
+      // A history outage must never retry a billable operation.
+      void scoped(pool,scope.org,db=>db.query(`INSERT INTO request_history
+        (org_id,project,id,trace,route,status,outcome,cache,fault,elapsed,events)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [scope.org,scope.projectId,id,trace,route,status,outcome,cache,res.locals.fault,elapsed,JSON.stringify(events)]))
+        .catch(()=>log.warn({event:'history_write_failed',id}))
+    })
+    next()
+  }
+}
