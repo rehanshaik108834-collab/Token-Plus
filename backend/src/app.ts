@@ -24,7 +24,11 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     res.status(ok?200:503).json({ready:ok})
   })
   app.use(express.json({limit:'16kb'}))
-  if(access) app.use('/v1',management(access))
+  if(access){
+    const external=express.Router()
+    app.use('/v1',management(access,external))
+    app.use(external)
+  }
   app.get('/health', (_,res) => {res.json({status:'ok', mode:'simulation'})})
   app.post('/v1/chat/completions', async (req,res) => {
     const id=res.get('X-Request-ID')!

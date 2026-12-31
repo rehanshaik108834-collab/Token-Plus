@@ -1,3 +1,5 @@
+import {agent,inbox,decide,decision,contextSchema} from '../agent/tools.ts'
+import type {Tool} from '../agent/client.ts'
 import type {createClient} from 'redis'
 import type {Vault} from './vault.ts'
 import type {chatLimit} from './traffic.ts'
@@ -9,7 +11,7 @@ import {z} from 'zod'
 import {scoped,directory} from './tenant.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { orders?:Tool; pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),
@@ -23,9 +25,9 @@ function parse<T>(schema:z.ZodType<T>,input:unknown) {
   if(!result.success) throw new Denied(400,'invalid_request')
   return result.data
 }
-type Context={db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
+export type Context={db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
 
-export function management(access:Access){
+export function management(access:Access,external?:ReturnType<typeof Router>){
   const routes=Router()
   async function identify(header?:string){
     if(!access.verify) throw new Denied(503,'identity_unconfigured')
@@ -62,7 +64,8 @@ export function management(access:Access){
           }
           return task({db,org,actor,role,body:req.body,params})
         })
-        res.json(result)
+        if(result===undefined) res.sendStatus(202)
+        else res.json(result)
       } catch(error){ next(error) }
     }
   }
@@ -97,6 +100,39 @@ export function management(access:Access){
     return {org}
   }))
   const base='/organizations/:org'
+  const approvals=base+'/projects/:project/refunds'
+  routes.get(base+'/projects/:project/runs',action([...developers,'reviewer','auditor'],async({db,org,params,actor,role})=>{
+    return (await db.query(`SELECT id,calls,cost,COALESCE(stopped,CASE WHEN expires<=now() THEN 'time_limit' ELSE 'active' END) AS state
+      FROM agent_runs WHERE org_id=$1 AND project=$2 AND ($3 OR (issuer=$4 AND subject=$5))
+      ORDER BY expires DESC LIMIT 20`,[org,parse(z.uuid(),params.project),role!=='developer',actor.issuer,actor.subject])).rows
+  }))
+  routes.get(approvals,action([...developers,'reviewer','auditor'],ctx=>{
+    parse(z.uuid(),ctx.params.project)
+    return inbox(ctx)
+  }))
+  routes.post(approvals+'/:operation',action(['owner','reviewer'],async ctx=>{
+    parse(z.uuid(),ctx.params.project)
+    parse(z.uuid(),ctx.params.operation)
+    const {decision:state}=parse(decision,ctx.body)
+    if(!await decide(ctx,state)) throw new Denied(409,'decision_unavailable')
+    return {state}
+  }))
+  if(external&&access.orders){
+    external.get('/mcp',(_,res)=>{res.sendStatus(405)})
+    external.post('/mcp',(req,res,next)=>{
+      if(req.get('origin')&&req.get('origin')!=='http://'+req.get('host')) throw new Denied(403,'invalid_origin')
+      const meta=req.body?.method!=='tools/call'
+      if(!meta){
+        const args=parse(contextSchema,req.body?.params?.arguments)
+        Object.assign(req.params,{org:args.org,project:args.project})
+      }
+      return action(meta?[]:developers,async ctx=>{
+        if(!meta&&!(await ctx.db.query('SELECT 1 FROM projects WHERE org_id=$1 AND id=$2',[ctx.org,ctx.params.project])).rowCount)
+          throw new Denied(404,'project_missing')
+        return agent(ctx,access.orders!)
+      })(req,res,next)
+    })
+  }
   const credentials=base+'/providers/:provider'
   const providerName=z.enum(['groq','gemini'])
   const apiKey=z.strictObject({apiKey:z.string().min(12).max(512).regex(/^[!-~]+$/)})
