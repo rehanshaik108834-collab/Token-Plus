@@ -11,7 +11,14 @@
     request_body {
       max_size 16KB
     }
-    reverse_proxy gateway:4100 {
+    reverse_proxy {$TP_UPSTREAMS:gateway:4100} {
+      lb_policy round_robin
+      health_uri /ready
+      health_interval 2s
+      health_timeout 1s
+      health_status 200
+      # Never replay a POST that may have reached a provider.
+      lb_retries 0
       flush_interval -1
     }
   }

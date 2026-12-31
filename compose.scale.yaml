@@ -1,0 +1,8 @@
+# Two explicitly addressable upstreams so Caddy can check each replica.
+services:
+  gateway:
+    deploy:
+      replicas: 2
+  edge:
+    environment:
+      TP_UPSTREAMS: "${COMPOSE_PROJECT_NAME:?set a project name}-gateway-1:4100 ${COMPOSE_PROJECT_NAME}-gateway-2:4100"
