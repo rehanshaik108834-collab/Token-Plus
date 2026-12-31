@@ -76,7 +76,9 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Compare 100 warm streams against a direct baseline in three runs. [Analyze the missed 15 ms p95 target](BENCHMARK.md)
 - [x] Check sustained FAQ traffic, local HTTPS streaming, mock failover, network isolation and resource limits
 - [x] Verify local database recovery and image rollback. Document the [API](API.md) and [rehearsal](RELEASE.md)
-- [ ] Investigate intermittent 503s during consecutive uncached bursts
+- [x] [Measure stage latency](learning/performance.md), compare pool sizes and verify settled balances during repeated 100-stream tests
+- [x] Reproduce slow receipt failover, prevent the extra call and test reservation rejection and idempotent receipt retry
+- [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network
 - [ ] Publish the verified hosted deployment walkthrough

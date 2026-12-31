@@ -78,6 +78,14 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 - [Recovery drill](../scripts/check-recovery.mjs) verified worker survival, single settlement, authenticated backup restoration in the same PostgreSQL cluster and gateway/worker rollback to d23af1b and back. Both versions passed the local HTTPS checks.
 - [Local HTTPS and isolation](RELEASE.md) checked streaming, simulated failover, blocked private routes, TCP isolation and configured resource limits. The [API guide](API.md) distinguishes the demo from invited access.
 
+### Performance and reliability follow-up
+
+- [Step-by-step analysis](learning/performance.md) and [raw measurements](performance-results.ndjson). A locked receipt used to trigger an unnecessary backup. The primary now streams through the lock while its full hold stays in force.
+- A forced budget lock returned 503 before any upstream call. A forced receipt timeout recovered with a single local write retry. Replaying that receipt left the balance unchanged.
+- The final unpaced and paced comparisons passed 1,200 measured streams and verified 840 simulated charges including other test traffic. All ten projects per run ended with zero held. The separate cached k6 workload passed 250 checks.
+- Median unpaced added p95 changed from 1653.91 to 1619.35 ms. The results remain variable and above 15 ms. A 20-connection experiment did not consistently help, so the pool stays at ten.
+- Local regression checks passed, including management log privacy, tenant budgets, routing, worker restart, Chrome sign-in, demo isolation and all four monitoring panels. Docker timeouts and an interrupted demo required rerunning the affected checks. The original timeouts were retained.
+
 ## Next milestone
 
-The two unpaced reruns passed 1,200 measured calls but the earlier 503s remain unexplained. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
+The historical 503s remain unexplained. Correlate connection queues, locks and event-loop delays on a controlled host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

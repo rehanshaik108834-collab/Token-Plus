@@ -11,7 +11,7 @@ git worktree add --detach ../tp-previous d23af1b
 docker build -t token-plus:rollback-d23af1b ../tp-previous
 $env:COMPOSE_PROJECT_NAME='tp-drill10'
 $env:COMPOSE_FILE='compose.yaml;compose.release.yaml'
-$env:TP_IMAGE='token-plus:rc10c'
+$env:TP_IMAGE='token-plus:rc11-local'
 $env:TP_SUBNET_PREFIX='10.231.74'
 $env:MOCK_DELAY='40'
 $env:DEADLINE_MS='5000'
@@ -38,6 +38,8 @@ docker run --rm --network tp-drill10_ingress --mount "type=bind,source=$path,tar
 ```
 
 To repeat without the 1.5 s inter-batch delay, add `-e TP_BACK_TO_BACK=1` before `gateway` in the Node benchmark command. The client still drains each batch and waits for its traces.
+
+The updated benchmark checks the recorded charge on every 100-stream gateway batch, then waits for ten settled budgets. See the [performance walkthrough](learning/performance.md) for expected totals and diagnostics. Use a new tag for each candidate.
 
 ## Rehearse recovery
 
