@@ -33,6 +33,7 @@ jobs:
       - run: docker compose run --rm --no-deps gateway node --import tsx --test backend/tests/meals.integration.ts
       - run: node scripts/check-refunds.mjs
       - run: node scripts/check-stack.mjs
+      - run: node scripts/check-demo.mjs
       - name: Verify Keycloak sign-in and workspace access in Chrome
         run: node scripts/check-login.mjs
       - if: failure()
