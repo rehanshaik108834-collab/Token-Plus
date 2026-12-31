@@ -53,10 +53,17 @@ async function batch(path:string,n=100,mode='uncached'){
     p95ms:+p95(ok.map(r=>r.first))?.toFixed(2),seconds:+seconds.toFixed(3),rps:+(ok.length/seconds).toFixed(2),
     hits:ok.filter(r=>r.hit).length,clientRSSMiB:Math.round(process.memoryUsage().rss/1048576)}
   console.log(JSON.stringify(row))
-  for(const r of results) if(r.status==="rejected"){console.error(r.reason);break}
-  assert.equal(row.errors,0)
+  if(row.errors){
+    const failures:Record<string,number>={}
+    for(const r of results) if(r.status==='rejected'){
+      const code=String(r.reason?.message).match(/^HTTP \d+.*?"error":"([a-z_]+)"/)?.[1]??'other'
+      failures[code]=(failures[code]??0)+1
+    }
+    console.log(JSON.stringify({failures}))
+    throw Error('Incomplete batch')
+  }
   if(path===proxy&&n===100){
-    let steps:any[][]=[]
+    let steps:{event:string;ms:number}[][]=[]
     for(let attempt=0;attempt<20;attempt++){
       await wait(100)
       const events=await Promise.all(tenants.map(({org})=>scoped(pool,org,async db=>
@@ -65,9 +72,28 @@ async function batch(path:string,n=100,mode='uncached'){
       if(steps.length===n) break
     }
     assert.equal(steps.length,n)
-    const timing=(label:string)=>p95(steps.flatMap(es=>es.filter((e:any)=>e.event===label).map((e:any)=>e.ms)))
-    console.log(JSON.stringify({traces:steps.length,auth:timing('key verified'),hold:timing('Mock A reserved'),first:timing('Mock A first output'),
-      clientCgroupMiB:Math.round(Number(await readFile('/sys/fs/cgroup/memory.current','utf8'))/1048576)}))
+    // A delivered answer alone does not prove the provider receipt was saved.
+    const receipts=(await Promise.all(tenants.map(({org})=>scoped(pool,org,async db=>
+      (await db.query('SELECT request_id,provider,actual FROM attempts WHERE request_id=ANY($1::uuid[])',
+        [ok.map(r=>r.id)])).rows)))).flat()
+    assert.equal(receipts.length,n)
+    assert.equal(new Set(receipts.map(r=>r.request_id)).size,n)
+    assert.equal(receipts.filter(r=>r.provider==='mock-a'&&r.actual===30000).length,n,'unconfirmed charges')
+    const timing=(label:string,from?:string)=>p95(steps.map(es=>{
+      const time=(key:string)=>{
+        const event=es.find(e=>e.event===key)
+        assert.ok(event,'missing milestone '+key)
+        return event.ms
+      }
+      return time(label)-(from?time(from):0)
+    }))
+    console.log(JSON.stringify({traces:steps.length,receipts:receipts.length,auth:timing('key verified'),hold:timing('Mock A reserved'),first:timing('Mock A first output'),
+      stageP95ms:{
+        keyWait:timing('key connection','key lookup'),keyTx:timing('key verified','key connection'),
+        limits:timing('limits checked','limits started'),circuit:timing('Mock A reserving','Mock A circuit check'),
+        holdWait:timing('Mock A connection','Mock A reserving'),holdTx:timing('Mock A reserved','Mock A connection'),
+        headers:timing('Mock A headers','Mock A reserved'),receipt:timing('Mock A receipt finished','Mock A headers')
+      },clientCgroupMiB:Math.round(Number(await readFile('/sys/fs/cgroup/memory.current','utf8'))/1048576)}))
   }
   return row
 }
@@ -91,6 +117,17 @@ try{
   await batch(proxy,10,'slow')
   await batch(proxy,10,'cache')
   assert.equal((await batch(proxy,10,'cache')).hits,10)
+  // Each project made 40 uncached calls, one slow call and one cache fill.
+  for(let poll=0;poll<60;poll++){
+    const balances=await Promise.all(tenants.map(({org})=>scoped(pool,org,async db=>
+      (await db.query('SELECT spent,held FROM budgets')).rows[0])))
+    if(balances.every(b=>b.spent===42*30000&&b.held===0)){
+      console.log(JSON.stringify({settledProjects:balances.length,chargesPerProject:42,held:0}))
+      break
+    }
+    assert.ok(poll<59,'incorrect final balances or settlement backlog')
+    await wait(250)
+  }
 }finally{
   await wait(500)
   for(const {org} of tenants) await scoped(pool,org,db=>db.query('DELETE FROM organizations WHERE org_id=$1',[org]))
