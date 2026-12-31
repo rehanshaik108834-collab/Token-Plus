@@ -1,0 +1,98 @@
+// Run only inside the disposable rehearsal network.
+import {randomUUID} from 'node:crypto'
+import {cpus} from 'node:os'
+import {readFile} from 'node:fs/promises'
+import {setTimeout as wait} from 'node:timers/promises'
+import assert from 'node:assert/strict'
+import pg from 'pg'
+import {scoped} from '../src/access/tenant.ts'
+import {issue} from '../src/access/keys.ts'
+import {runtimeConnection} from '../src/local-logins.ts'
+
+assert.equal(process.env.TP_BENCH,'local')
+const pool=new pg.Pool(runtimeConnection(process.env.DATABASE_URL!))
+const tenants=Array.from({length:10},()=>({org:randomUUID(),project:randomUUID()}))
+const keys:string[]=[]
+const body=JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'What is your return policy?'}]})
+const direct='http://mock-a:4101/chat',proxy='http://gateway:4100/v1/chat/completions'
+const p95=(values:number[])=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
+async function stream(path:string,i:number,mode='uncached'){
+  const start=performance.now()
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',
+    ...(mode==='cache'?{}:{'Cache-Control':'no-store'}),
+    ...(path===proxy?{authorization:'Bearer '+keys[i%10]}:{})},body,signal:AbortSignal.timeout(15000)})
+  if(r.status!==200) throw Error('HTTP '+r.status+' '+(await r.text()).slice(0,120))
+  if(path===proxy&&mode!=='cache') assert.equal(r.headers.get('x-faq-cache'),'bypass')
+  let first=0,done=false,buffer='',text=''
+  for await(const part of r.body!.pipeThrough(new TextDecoderStream())){
+    buffer+=part
+    const frames=buffer.split('\n\n')
+    buffer=frames.pop()!
+    for(const frame of frames){
+      if(!frame.startsWith('data: ')) continue
+      if(frame==='data: [DONE]'){done=true;continue}
+      const event=JSON.parse(frame.slice(6))
+      assert.equal(event.provider,'Mock A')
+      if(!event.text?.trim()) continue
+      if(!first) first=performance.now()-start
+      text+=event.text
+    }
+    if(mode==='slow') await wait(80)
+  }
+  assert.ok(done&&first&&text.includes('30 days'))
+  return {first,hit:r.headers.get('x-faq-cache')==='hit',id:r.headers.get('x-request-id')}
+}
+
+async function batch(path:string,n=100,mode='uncached'){
+  if(process.env.TP_BACK_TO_BACK!=='1') await wait(1500)
+  const start=performance.now()
+  const results=await Promise.allSettled(Array.from({length:n},(_,i)=>stream(path,i,mode)))
+  const seconds=(performance.now()-start)/1000
+  const ok=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
+  const row={path:path===proxy?'gateway':'direct',mode,n,errors:n-ok.length,
+    p95ms:+p95(ok.map(r=>r.first))?.toFixed(2),seconds:+seconds.toFixed(3),rps:+(ok.length/seconds).toFixed(2),
+    hits:ok.filter(r=>r.hit).length,clientRSSMiB:Math.round(process.memoryUsage().rss/1048576)}
+  console.log(JSON.stringify(row))
+  for(const r of results) if(r.status==="rejected"){console.error(r.reason);break}
+  assert.equal(row.errors,0)
+  if(path===proxy&&n===100){
+    let steps:any[][]=[]
+    for(let attempt=0;attempt<20;attempt++){
+      await wait(100)
+      const events=await Promise.all(tenants.map(({org})=>scoped(pool,org,async db=>
+      (await db.query('SELECT events FROM request_history WHERE id=ANY($1::uuid[])',[ok.map(r=>r.id)])).rows)))
+      steps=events.flat().map(r=>r.events)
+      if(steps.length===n) break
+    }
+    assert.equal(steps.length,n)
+    const timing=(label:string)=>p95(steps.flatMap(es=>es.filter((e:any)=>e.event===label).map((e:any)=>e.ms)))
+    console.log(JSON.stringify({traces:steps.length,auth:timing('key verified'),hold:timing('Mock A reserved'),first:timing('Mock A first output'),
+      clientCgroupMiB:Math.round(Number(await readFile('/sys/fs/cgroup/memory.current','utf8'))/1048576)}))
+  }
+  return row
+}
+try{
+  console.log(JSON.stringify({cpu:cpus()[0].model,node:process.version,body,backToBack:process.env.TP_BACK_TO_BACK==='1'}))
+  for(const {org,project} of tenants){
+    keys.push(await scoped(pool,org,async db=>{
+      await db.query("INSERT INTO organizations VALUES ($1,'Warm streams')",[org])
+      await db.query("INSERT INTO projects VALUES ($1,$2,'Load')",[org,project])
+      await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,5000000)',[org,project])
+      return (await issue(db,org,project))!.key
+    }))
+  }
+  await batch(direct)
+  await batch(proxy)
+  for(let i=0;i<3;i++){
+    const a=await batch(i%2?proxy:direct)
+    const b=await batch(i%2?direct:proxy)
+    console.log(JSON.stringify({run:i+1,deltaMs:+((i%2?1:-1)*(a.p95ms-b.p95ms)).toFixed(2)}))
+  }
+  await batch(proxy,10,'slow')
+  await batch(proxy,10,'cache')
+  assert.equal((await batch(proxy,10,'cache')).hits,10)
+}finally{
+  await wait(500)
+  for(const {org} of tenants) await scoped(pool,org,db=>db.query('DELETE FROM organizations WHERE org_id=$1',[org]))
+  await pool.end()
+}

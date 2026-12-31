@@ -1,0 +1,693 @@
+[
+  {
+    "network": "original",
+    "peakGatewayBytes": 120098816,
+    "observations": [
+      {
+        "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+        "node": "v22.23.5",
+        "body": "{\"model\":\"support\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is your return policy?\"}]}"
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 779.24,
+        "seconds": 1.736,
+        "rps": 57.6,
+        "hits": 0,
+        "clientRSSMiB": 99
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2291.59,
+        "seconds": 2.863,
+        "rps": 34.93,
+        "hits": 0,
+        "clientRSSMiB": 98
+      },
+      {
+        "traces": 100,
+        "auth": 663,
+        "hold": 1136,
+        "first": 1588,
+        "clientCgroupMiB": 59
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 78.1,
+        "seconds": 0.697,
+        "rps": 143.48,
+        "hits": 0,
+        "clientRSSMiB": 100
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 560.21,
+        "seconds": 1.138,
+        "rps": 87.85,
+        "hits": 0,
+        "clientRSSMiB": 104
+      },
+      {
+        "traces": 100,
+        "auth": 150,
+        "hold": 371,
+        "first": 466,
+        "clientCgroupMiB": 65
+      },
+      {
+        "run": 1,
+        "deltaMs": 482.11
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2555.08,
+        "seconds": 2.7,
+        "rps": 37.04,
+        "hits": 0,
+        "clientRSSMiB": 105
+      },
+      {
+        "traces": 100,
+        "auth": 212,
+        "hold": 768,
+        "first": 2405,
+        "clientCgroupMiB": 65
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 853.92,
+        "seconds": 1.626,
+        "rps": 61.49,
+        "hits": 0,
+        "clientRSSMiB": 106
+      },
+      {
+        "run": 2,
+        "deltaMs": 1701.16
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 469.25,
+        "seconds": 1.462,
+        "rps": 68.39,
+        "hits": 0,
+        "clientRSSMiB": 106
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2393.45,
+        "seconds": 2.918,
+        "rps": 34.27,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "traces": 100,
+        "auth": 647,
+        "hold": 1434,
+        "first": 1886,
+        "clientCgroupMiB": 68
+      },
+      {
+        "run": 3,
+        "deltaMs": 1924.2
+      },
+      {
+        "path": "gateway",
+        "mode": "slow",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 182.26,
+        "seconds": 0.999,
+        "rps": 10.01,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 202.7,
+        "seconds": 0.817,
+        "rps": 12.24,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 100.06,
+        "seconds": 0.105,
+        "rps": 95.47,
+        "hits": 10,
+        "clientRSSMiB": 107
+      }
+    ]
+  },
+  {
+    "network": "segmented",
+    "peakGatewayBytes": null,
+    "observations": [
+      {
+        "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+        "node": "v22.23.5",
+        "body": "{\"model\":\"support\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is your return policy?\"}]}",
+        "backToBack": true
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 423.84,
+        "seconds": 1.281,
+        "rps": 78.05,
+        "hits": 0,
+        "clientRSSMiB": 99
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2480.69,
+        "seconds": 2.967,
+        "rps": 33.7,
+        "hits": 0,
+        "clientRSSMiB": 103
+      },
+      {
+        "traces": 100,
+        "auth": 624,
+        "hold": 1255,
+        "first": 1781,
+        "clientCgroupMiB": 64
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 395.56,
+        "seconds": 1.076,
+        "rps": 92.97,
+        "hits": 0,
+        "clientRSSMiB": 104
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2547.58,
+        "seconds": 2.681,
+        "rps": 37.3,
+        "hits": 0,
+        "clientRSSMiB": 104
+      },
+      {
+        "traces": 100,
+        "auth": 434,
+        "hold": 1329,
+        "first": 2359,
+        "clientCgroupMiB": 64
+      },
+      {
+        "run": 1,
+        "deltaMs": 2152.02
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 2176.62,
+        "seconds": 2.391,
+        "rps": 41.83,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "traces": 100,
+        "auth": 384,
+        "hold": 1012,
+        "first": 1897,
+        "clientCgroupMiB": 68
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 237.15,
+        "seconds": 0.9,
+        "rps": 111.05,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "run": 2,
+        "deltaMs": 1939.47
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 148.89,
+        "seconds": 0.818,
+        "rps": 122.22,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1361.18,
+        "seconds": 1.525,
+        "rps": 65.56,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "traces": 100,
+        "auth": 149,
+        "hold": 685,
+        "first": 1241,
+        "clientCgroupMiB": 70
+      },
+      {
+        "run": 3,
+        "deltaMs": 1212.29
+      },
+      {
+        "path": "gateway",
+        "mode": "slow",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 81,
+        "seconds": 0.887,
+        "rps": 11.27,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 136.73,
+        "seconds": 0.729,
+        "rps": 13.72,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 41.21,
+        "seconds": 0.047,
+        "rps": 214.99,
+        "hits": 10,
+        "clientRSSMiB": 109
+      }
+    ]
+  },
+  {
+    "network": "segmented",
+    "peakGatewayBytes": 120512512,
+    "observations": [
+      {
+        "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+        "node": "v22.23.5",
+        "body": "{\"model\":\"support\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is your return policy?\"}]}",
+        "backToBack": true
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 308.2,
+        "seconds": 1.002,
+        "rps": 99.81,
+        "hits": 0,
+        "clientRSSMiB": 102
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1140.55,
+        "seconds": 1.414,
+        "rps": 70.74,
+        "hits": 0,
+        "clientRSSMiB": 105
+      },
+      {
+        "traces": 100,
+        "auth": 180,
+        "hold": 570,
+        "first": 1005,
+        "clientCgroupMiB": 67
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 180.56,
+        "seconds": 0.792,
+        "rps": 126.31,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1913.63,
+        "seconds": 2.028,
+        "rps": 49.32,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "traces": 100,
+        "auth": 271,
+        "hold": 793,
+        "first": 1773,
+        "clientCgroupMiB": 69
+      },
+      {
+        "run": 1,
+        "deltaMs": 1733.07
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1963.28,
+        "seconds": 2.113,
+        "rps": 47.33,
+        "hits": 0,
+        "clientRSSMiB": 107
+      },
+      {
+        "traces": 100,
+        "auth": 264,
+        "hold": 938,
+        "first": 1771,
+        "clientCgroupMiB": 66
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 327.7,
+        "seconds": 0.965,
+        "rps": 103.64,
+        "hits": 0,
+        "clientRSSMiB": 106
+      },
+      {
+        "run": 2,
+        "deltaMs": 1635.58
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 248.37,
+        "seconds": 0.939,
+        "rps": 106.45,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1363.04,
+        "seconds": 1.486,
+        "rps": 67.31,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "traces": 100,
+        "auth": 182,
+        "hold": 637,
+        "first": 1233,
+        "clientCgroupMiB": 69
+      },
+      {
+        "run": 3,
+        "deltaMs": 1114.67
+      },
+      {
+        "path": "gateway",
+        "mode": "slow",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 115.08,
+        "seconds": 0.922,
+        "rps": 10.85,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 114.81,
+        "seconds": 0.706,
+        "rps": 14.16,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 79.37,
+        "seconds": 0.084,
+        "rps": 118.44,
+        "hits": 10,
+        "clientRSSMiB": 108
+      }
+    ]
+  },
+  {
+    "network": "segmented",
+    "peakGatewayBytes": 123318272,
+    "observations": [
+      {
+        "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+        "node": "v22.23.5",
+        "body": "{\"model\":\"support\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"What is your return policy?\"}]}",
+        "backToBack": false
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 271.72,
+        "seconds": 0.967,
+        "rps": 103.39,
+        "hits": 0,
+        "clientRSSMiB": 101
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 1957.62,
+        "seconds": 2.157,
+        "rps": 46.36,
+        "hits": 0,
+        "clientRSSMiB": 104
+      },
+      {
+        "traces": 100,
+        "auth": 454,
+        "hold": 1042,
+        "first": 1652,
+        "clientCgroupMiB": 66
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 175.91,
+        "seconds": 0.838,
+        "rps": 119.34,
+        "hits": 0,
+        "clientRSSMiB": 103
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 895.09,
+        "seconds": 1.294,
+        "rps": 77.27,
+        "hits": 0,
+        "clientRSSMiB": 106
+      },
+      {
+        "traces": 100,
+        "auth": 191,
+        "hold": 480,
+        "first": 794,
+        "clientCgroupMiB": 67
+      },
+      {
+        "run": 1,
+        "deltaMs": 719.18
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 558.5,
+        "seconds": 1.095,
+        "rps": 91.31,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "traces": 100,
+        "auth": 101,
+        "hold": 290,
+        "first": 480,
+        "clientCgroupMiB": 69
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 251.48,
+        "seconds": 0.892,
+        "rps": 112.08,
+        "hits": 0,
+        "clientRSSMiB": 108
+      },
+      {
+        "run": 2,
+        "deltaMs": 307.02
+      },
+      {
+        "path": "direct",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 101.35,
+        "seconds": 0.714,
+        "rps": 140,
+        "hits": 0,
+        "clientRSSMiB": 109
+      },
+      {
+        "path": "gateway",
+        "mode": "uncached",
+        "n": 100,
+        "errors": 0,
+        "p95ms": 843.75,
+        "seconds": 1.331,
+        "rps": 75.11,
+        "hits": 0,
+        "clientRSSMiB": 109
+      },
+      {
+        "traces": 100,
+        "auth": 173,
+        "hold": 438,
+        "first": 637,
+        "clientCgroupMiB": 71
+      },
+      {
+        "run": 3,
+        "deltaMs": 742.4
+      },
+      {
+        "path": "gateway",
+        "mode": "slow",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 102.63,
+        "seconds": 0.909,
+        "rps": 11,
+        "hits": 0,
+        "clientRSSMiB": 109
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 95.06,
+        "seconds": 0.7,
+        "rps": 14.3,
+        "hits": 0,
+        "clientRSSMiB": 109
+      },
+      {
+        "path": "gateway",
+        "mode": "cache",
+        "n": 10,
+        "errors": 0,
+        "p95ms": 59.88,
+        "seconds": 0.065,
+        "rps": 155.02,
+        "hits": 10,
+        "clientRSSMiB": 109
+      }
+    ]
+  }
+]
