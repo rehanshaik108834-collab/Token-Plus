@@ -35,6 +35,19 @@ test('runtime database boundary', async t=>{
     assert.equal((await loadVault(process.env.TP_VAULT_KEY_FILE))?.open(org,'groq',saved),'test-only')
     await denied('SET ROLE tp_worker')
     await denied('SELECT * FROM attempts')
+    let acquired=false
+    for(const invalid of [null as unknown as string,'directory','',randomUUID()+'\n',randomUUID().slice(0,35)+"'",'not-a-uuid']){
+      await assert.rejects(scoped(db,invalid,async()=>{},()=>{acquired=true}),/Invalid tenant UUID/)
+    }
+    assert.equal(acquired,false)
+    for(const org of [randomUUID(),randomUUID().toUpperCase()]){
+      await scoped(db,org,async client=>{
+        const {rows}=await client.query("SELECT current_user AS role,current_setting('tp.org') AS org")
+        assert.deepEqual(rows[0],{role:'tp_access',org})
+      })
+      const {rows}=await db.query("SELECT current_user AS role,nullif(current_setting('tp.org',true),'') AS org")
+      assert.deepEqual(rows[0],{role:'tp_gateway',org:null})
+    }
     await scoped(db,randomUUID(),async client=>{
       assert.equal((await client.query('SELECT * FROM projects')).rowCount,0)
     })
@@ -43,6 +56,8 @@ test('runtime database boundary', async t=>{
       assert.equal((await client.query('SELECT * FROM budgets')).rowCount,0)
     })
     await assert.rejects(scoped(db,randomUUID(),client=>client.query('UPDATE budgets SET spent=0 WHERE false')),{code:'42501'})
+    const afterRollback=await db.query("SELECT current_user AS role,nullif(current_setting('tp.org',true),'') AS org")
+    assert.deepEqual(afterRollback.rows[0],{role:'tp_gateway',org:null})
     await denied('SELECT * FROM projects')
   } else {
     assert.equal(process.env.TP_VAULT_KEY_FILE,undefined)

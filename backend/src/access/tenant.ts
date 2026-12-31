@@ -18,6 +18,8 @@ async function transaction<T>(pool:pg.Pool, role:"access"|"directory", task:(db:
 }
 
 export function scoped<T>(pool:pg.Pool,org:string,task:(db:pg.PoolClient)=>Promise<T>,acquired?:()=>void){
+  if(typeof org!=='string'||org.length!==36||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(org)) return Promise.reject(Error('Invalid tenant UUID'))
   return transaction(pool,'access',async db=>{
     await db.query("SELECT set_config('tp.org',$1,true)",[org])
     return task(db)
