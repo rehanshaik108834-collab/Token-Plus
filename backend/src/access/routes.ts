@@ -11,6 +11,7 @@ import {randomUUID} from 'node:crypto'
 import {authenticate,digest,secret,issue} from './keys.ts'
 import {z} from 'zod'
 import {scoped,directory} from './tenant.ts'
+import type {admission,AdmissionQueue} from './admission.ts'
 import type {Identity,Verify} from './identity.ts'
 
 export type Access = { orders?:Tool; pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
@@ -29,7 +30,7 @@ function parse<T>(schema:z.ZodType<T>,input:unknown) {
 }
 export type Context={search?:unknown;db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
 
-export function management(access:Access,external?:ReturnType<typeof Router>){
+export function management(access:Access,external:ReturnType<typeof Router>,deadlineMs:number,gates:ReturnType<typeof admission>){
   const routes=Router()
   async function identify(header?:string){
     if(!access.verify) throw new Denied(503,'identity_unconfigured')
@@ -88,14 +89,53 @@ export function management(access:Access,external?:ReturnType<typeof Router>){
     res.json(demo)
   })
   routes.post(['/chat/completions','/meals/drafts'],async(req,res,next)=>{
-    res.locals.step('key lookup')
-    const scope=await authenticate(access.pool,req.get('authorization'),()=>res.locals.step('key connection'))
-    if(!scope) throw new Denied(401,'invalid_key')
-    const meals=req.path.toLowerCase().startsWith('/meals/')
-    if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
-    res.locals.scope=scope
-    res.locals.step('key verified')
-    next()
+    const start=Date.now()
+    res.locals.deadline=start+deadlineMs
+    const until=start+Math.min(deadlineMs,gates.waitMs)
+    const controller=new AbortController()
+    res.once('close',()=>controller.abort())
+    if(res.destroyed) return
+    const reject=(reason:string):never=>{
+      res.locals.admission=reason
+      res.set('Retry-After','1')
+      throw new Denied(reason==='tenant_queue_full'?429:503,reason)
+    }
+    async function enter(queue:AdmissionQueue,tenant:string){
+      const result=await queue.enter(tenant,until,controller.signal)
+      if(typeof result!=='string') return result
+      if(result==='cancelled') return
+      return reject(result==='tenant'?'tenant_queue_full':result==='timeout'?'admission_timeout':'gateway_busy')
+    }
+    async function verify(){
+      // Unverified credentials never select a tenant's queue.
+      const slot=await enter(gates.keys,'anonymous')
+      if(!slot) return
+      try{
+        if(res.destroyed) return
+        res.locals.step('key lookup')
+        const scope=await authenticate(access.pool,req.get('authorization'),()=>res.locals.step('key connection'))
+        if(!scope) throw new Denied(401,'invalid_key')
+        const meals=req.path.toLowerCase().startsWith('/meals/')
+        if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
+        res.locals.step('key verified')
+        return scope
+      }finally{slot.release()}
+    }
+    res.locals.step('admission started')
+    const initial=await verify()
+    if(!initial||res.destroyed) return
+    const permit=await enter(gates.requests,initial.org)
+    if(!permit) return
+    try{
+      // Recheck after queueing so revocation and changed sharing settings win.
+      const scope=permit.queued?await verify():initial
+      if(!scope||res.destroyed){permit.release();return}
+      if(Date.now()>=until) reject('admission_timeout')
+      res.locals.scope=scope
+      res.locals.step('request admitted')
+      res.once('close',permit.release)
+      next()
+    }catch(error){permit.release();throw error}
   })
   const owner=['owner']
   const developers=['owner','developer']

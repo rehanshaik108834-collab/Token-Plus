@@ -20,7 +20,7 @@ export function meals(access:Access,providers:[string,string],deadlineMs:number)
     const safe=prepare({model:'support',stream:true,messages:[{role:'user',content}]})
     if(!safe||safe.replacements.size) throw new Denied(400,'restricted_input')
     const id=res.get('X-Request-ID')!
-    const end=Date.now()+deadlineMs
+    const end=res.locals.deadline??Date.now()+deadlineMs
     const permit=await access.allowChat(scope,id,content,deadlineMs,false,128).catch(()=>{
       throw new Denied(503,'traffic_check_unavailable')
     })

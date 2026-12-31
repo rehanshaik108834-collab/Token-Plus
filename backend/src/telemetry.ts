@@ -16,6 +16,7 @@ export function startMetrics(){
 export function observe(pool?:pg.Pool):RequestHandler{
   const metrics=meter.getMeter('token-plus')
   const count=metrics.createCounter('tp_gateway_requests')
+  const declined=metrics.createCounter('tp_admission_rejections')
   const latency=metrics.createHistogram('tp_gateway_duration_ms')
   return (req,res,next)=>{
     const start=Date.now()
@@ -43,6 +44,8 @@ export function observe(pool?:pg.Pool):RequestHandler{
       if(['POST','PUT','DELETE'].includes(req.method))
         log.info({event:'request',id,trace,method:req.method,status,durationMs:elapsed,outcome,
           ...(scope&&status>=500?{stage:events.at(-1)?.event,waiting:pool?.waitingCount}:{})})
+      // Do not enqueue extra database writes while shedding load.
+      if(res.locals.admission) declined.add(1,{reason:res.locals.admission})
       if(!scope||!pool) return
       count.add(1,{route,outcome})
       latency.record(elapsed,{route})

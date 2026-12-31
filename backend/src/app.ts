@@ -7,9 +7,10 @@ import express from 'express'
 import { chat } from '@tp/contracts'
 import { randomUUID } from 'node:crypto'
 import { management, Denied, type Access } from './access/routes.ts'
+import {admission} from './access/admission.ts'
 
 // Chat stays on simulators. Provider secrets belong only to the management API.
-export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access) {
+export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access, gates=admission()) {
   const app = express()
   app.disable('x-powered-by')
   app.use((req,res,next)=>{
@@ -25,7 +26,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
   app.use(express.json({limit:'16kb'}))
   if(access){
     const external=express.Router()
-    app.use('/v1',management(access,external))
+    app.use('/v1',management(access,external,deadlineMs,gates))
     app.use(external)
     app.post('/v1/meals/drafts',meals(access,providers,deadlineMs))
   }
@@ -45,7 +46,7 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     }
     const shared=!!(!fault&&access?.redis&&safe.eligible&&scope.shareFaq&&
       !/no-cache|no-store/i.test(req.get('cache-control')??''))
-    const end = Date.now()+deadlineMs
+    const end = res.locals.deadline??Date.now()+deadlineMs
     const call={providers,access,scope,id,end,deadlineMs,shared,fault,step:res.locals.step,...safe}
     if(access){
       call.step('limits started')
