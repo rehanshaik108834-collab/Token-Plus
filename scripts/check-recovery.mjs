@@ -11,6 +11,9 @@ assert.equal(process.env.COMPOSE_PROJECT_NAME,'tp-drill10')
 assert.match(process.env.TP_IMAGE??'',/^token-plus:rc[\w.-]+$/)
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:120000}).trim()
 const compose=(...args)=>docker('compose',...args)
+const gatewayConfig=JSON.parse(compose('config','--format','json')).services.gateway
+assert.equal(gatewayConfig.deploy?.replicas??1,1,'Run rollback with the single-gateway overlay only')
+assert.equal(compose('ps','-q','gateway').split(/\r?\n/).filter(Boolean).length,1,'Expected one running gateway')
 const db=['exec','-T','db']
 const sql=(query,name='tokenplus')=>compose(...db,'psql','-U','demo','-d',name,'-At','-v','ON_ERROR_STOP=1','-c',query)
 const inspect=(service,field)=>docker('inspect','-f',field,compose('ps','-q',service))

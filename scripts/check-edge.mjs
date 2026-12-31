@@ -1,16 +1,5 @@
-// Verify a local Caddy certificate against its own CA without changing OS trust.
-import {execFileSync} from 'node:child_process'
-import {request} from 'node:https'
+import {get,read} from './local-https.mjs'
 import assert from 'node:assert/strict'
-const ca=execFileSync('docker',['compose','exec','-T','edge','cat','/data/caddy/pki/authorities/local/root.crt'])
-const get=(path,body,key,fault)=>new Promise((resolve,reject)=>{
-  const r=request({host:'127.0.0.1',servername:'localhost',port:Number(process.env.TP_HTTPS||4443),path,ca,
-    method:body?'POST':'GET',headers:{Host:'localhost',...(fault?{'X-Demo-Fault':fault}:{}),'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})}},resolve)
-  r.setTimeout(12000,()=>r.destroy(Error('HTTPS timeout')))
-  r.on('error',reject)
-  r.end(body?JSON.stringify(body):undefined)
-})
-const read=async r=>{let data='';for await(const chunk of r)data+=chunk;return data}
 const ready=await get('/ready')
 assert.equal(ready.statusCode,200)
 assert.ok(ready.socket.authorized)

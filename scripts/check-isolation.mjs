@@ -9,23 +9,30 @@ const networks={
 }
 const prefix='tp-drill10_'
 const targets=[]
+const config=JSON.parse(docker('compose','config','--format','json'))
+const replicas=config.services.gateway.deploy?.replicas??1
+assert.ok([1,2].includes(replicas))
+const gateways=docker('compose','ps','-q','gateway').split(/\r?\n/).filter(Boolean)
+assert.equal(gateways.length,replicas)
 for(const [service,names] of Object.entries(networks)){
-  const [info]=JSON.parse(docker('inspect','tp-drill10-'+service+'-1'))
-  assert.equal(info.State.Running,true)
-  assert.deepEqual(Object.keys(info.NetworkSettings.Networks).sort(),names.map(n=>prefix+n).sort())
-  for(const network of Object.values(info.NetworkSettings.Networks)){
-    if(['db','redis','orders'].includes(service)) targets.push([network.IPAddress,{db:5432,redis:6379,orders:4110}[service]])
-  }
-  const ports=Object.values(info.HostConfig.PortBindings??{}).flat()
-  if(service==='edge'){
-    assert.equal(ports.length,2)
-    for(const port of ports) assert.equal(port.HostIp,'127.0.0.1')
-  }else assert.equal(ports.length,0)
-  assert.ok(info.HostConfig.Memory>0)
-  if(service==='gateway'){
-    assert.equal(info.HostConfig.NanoCpus,2e9)
-    assert.equal(info.HostConfig.Memory,384*1024*1024)
-    assert.ok(info.HostConfig.ReadonlyRootfs)
+  const containers=service==='gateway'?gateways:['tp-drill10-'+service+'-1']
+  for(const info of JSON.parse(docker('inspect',...containers))){
+    assert.equal(info.State.Running,true)
+    assert.deepEqual(Object.keys(info.NetworkSettings.Networks).sort(),names.map(n=>prefix+n).sort())
+    for(const network of Object.values(info.NetworkSettings.Networks)){
+      if(['db','redis','orders'].includes(service)) targets.push([network.IPAddress,{db:5432,redis:6379,orders:4110}[service]])
+    }
+    const ports=Object.values(info.HostConfig.PortBindings??{}).flat()
+    if(service==='edge'){
+      assert.equal(ports.length,2)
+      for(const port of ports) assert.equal(port.HostIp,'127.0.0.1')
+    }else assert.equal(ports.length,0)
+    assert.ok(info.HostConfig.Memory>0)
+    if(service==='gateway'){
+      assert.equal(info.HostConfig.NanoCpus,2e9)
+      assert.equal(info.HostConfig.Memory,384*1024*1024)
+      assert.ok(info.HostConfig.ReadonlyRootfs)
+    }
   }
 }
 for(const name of ['ingress','data','ledger','tools','providers']){
