@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {AdmissionQueue} from '../src/access/admission.ts'
+import {admission,AdmissionQueue} from '../src/access/admission.ts'
 
 const queue=(active=1)=>new AdmissionQueue({active,waiting:3,tenantActive:1,tenantWaiting:2})
 const enter=(q:AdmissionQueue,id:string,signal=new AbortController().signal)=>q.enter(id,Date.now()+3000,signal)
@@ -50,4 +50,15 @@ test('an overdue waiter cannot dispatch even if its timer has not fired',async t
   first.release()
   assert.equal(await overdue,'timeout')
   assert.deepEqual(q.size,{active:0,waiting:0,lines:0})
+})
+
+test('default limits bound an oversized burst and recover all verification slots',async()=>{
+  const {keys}=admission()
+  const attempts=Array.from({length:160},()=>enter(keys,'anonymous'))
+  assert.deepEqual(keys.size,{active:6,waiting:120,lines:1})
+  const overflow=await Promise.all(attempts.slice(126))
+  assert.equal(overflow.length,34)
+  assert.ok(overflow.every(result=>result==='full'))
+  for(const p of attempts.slice(0,126)) (await permit(p)).release()
+  assert.deepEqual(keys.size,{active:0,waiting:0,lines:0})
 })
