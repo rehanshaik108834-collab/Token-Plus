@@ -20,3 +20,7 @@
 .balances dt{text-transform:capitalize;color:#48625f;font-size:14px}
 .balances dd{margin:4px 0 0;font-size:20px;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}
 .balances div:last-child{color:#006858;background:#dff4ec}
+.console details{margin:12px 0;overflow-wrap:anywhere}
+.console summary{cursor:pointer;font-weight:600;color:#006858}
+.console .panel code{overflow-wrap:anywhere}
+.console .bar{flex-wrap:wrap;gap:8px}

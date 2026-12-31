@@ -104,9 +104,27 @@ try {
   const chat=()=>fetch(new URL('/v1/chat/completions',consoleUrl),{
     method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},
     body:JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'Return policy?'}]})})
-  const answer=await chat()
-  assert.equal(answer.status,200)
-  assert.match(await answer.text(),/\[DONE\]/)
+  await again.getByText('Request sandbox refund').click()
+  await again.getByText('₹750 · damaged · pending').waitFor()
+  await owner.getByText('Refresh refunds').click()
+  await owner.getByText('Approve refund').waitFor()
+  execFileSync('docker',['compose','stop','worker'])
+  try{
+    await owner.getByText('Approve refund').click()
+    await owner.getByText('₹750 · damaged · approved').waitFor()
+    const answer=await chat()
+    assert.equal(answer.status,200)
+    assert.match(await answer.text(),/\[DONE\]/)
+    await owner.getByText('Refresh refunds').click()
+    await owner.getByText('₹750 · damaged · approved').waitFor()
+  }finally{execFileSync('docker',['compose','start','worker'])}
+  for(let i=0;i<20;i++){
+    await owner.getByText('Refresh refunds').click()
+    await owner.waitForTimeout(500)
+    if(await owner.getByText('₹750 · damaged · paid').count()) break
+  }
+  await owner.getByText('₹750 · damaged · paid').waitFor()
+  console.log('Sandbox refund approved offline, chat streamed, worker resumed and paid INR 750')
   assert.equal((await chat()).status,402)
   for(let i=0;i<15;i++){
     await owner.getByText('Refresh budget').click()
@@ -135,6 +153,6 @@ try {
   await browser.close()
   if(organization && /^[a-f0-9-]{36}$/.test(organization)){
     execFileSync('docker',['compose','exec','-T','db','psql','-U','demo','-d','tokenplus','-v','ON_ERROR_STOP=1','-c',
-      "DELETE FROM organizations WHERE org_id='"+organization+"' AND name='"+name+"'"])
+      "DELETE FROM store.receipts WHERE order_id IN (SELECT id FROM store.orders WHERE org='"+organization+"'); DELETE FROM store.orders WHERE org='"+organization+"'; DELETE FROM organizations WHERE org_id='"+organization+"' AND name='"+name+"'"])
   }
 }

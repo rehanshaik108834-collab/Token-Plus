@@ -158,6 +158,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
         {secret&&<div className="result">Save this key now<code data-testid="secret">{secret}</code><button className="quiet" onClick={()=>setSecret('')}>Hide key</button></div>}
       </>}
     </div>
+    {project&&<Refunds key={path} org={m.org} project={project} role={m.role} path={path+'/refunds'} run={run} submit={submit}/>}
     {project&&(manage||m.role==='auditor')&&<Budget key={project} path={path+'/budget'} owner={owner} run={run} submit={submit}/>}
     {owner&&<>
       <form onSubmit={submit(async f=>{
@@ -242,5 +243,68 @@ function Budget({path,owner,run,submit}:{path:string;owner:boolean;run:(task:()=
         </form>}
       </div>)}
     </>}
+  </div>
+}
+
+type Case={operation:string;state:string;amount:number;reason:string;order_id:string;mine:boolean;attempt:number;expires:string;
+  history:{at:string;state:string;actor:string}[]}
+function Refunds({org,project,path,role,run,submit}:{org:string;project:string;path:string;role:string;
+  run:(task:()=>Promise<void>)=>Promise<void>;submit:Submit}){
+  const [items,setItems]=useState<Case[]>([])
+  const [message,setMessage]=useState('')
+  const [runs,setRuns]=useState<{id:string;state:string;calls:number;cost:number}[]>([])
+  async function reload(){
+    setItems(await api(path))
+    setRuns(await api(path.replace(/refunds$/,'runs')))
+    setMessage(current=>current.startsWith('Refresh to')?'':current)
+  }
+  React.useEffect(()=>{void reload().catch(()=>setMessage('Refresh to load refund requests.'))},[path])
+  async function tool(name:string,args:object){
+    await client.updateToken(30)
+    const r=await fetch('/mcp',{method:'POST',headers:{Authorization:'Bearer '+client.token,
+      'Content-Type':'application/json',Accept:'application/json, text/event-stream'},
+      body:JSON.stringify({jsonrpc:'2.0',id:crypto.randomUUID(),method:'tools/call',params:{name,arguments:{org,project,...args}}})})
+    const msg=await r.json()
+    const data=msg.result?.structuredContent
+    if(!data||data.error||data.stopped&&data.stopped!=='awaiting_approval')
+      throw Error(data?.error||data?.stopped||msg.error?.message||'Request unavailable')
+    return data
+  }
+  return <div className="panel">
+    <div className="bar"><h2>Refund inbox</h2><button className="quiet" onClick={()=>run(reload)}>Refresh refunds</button></div>
+    <p>Sandbox only · A different owner or reviewer must approve each request.</p>
+    {(role==='owner'||role==='developer')&&<form onSubmit={submit(async f=>{
+      const {run}=await tool('start_run',{})
+      const {id,balance}=await tool('read_order',{run})
+      const amount=Math.round(Number(f.get('rupees'))*100)
+      if(amount>balance) throw Error('Refundable balance is ₹'+balance/100)
+      const result=await tool('request_refund',{run,order:id,amount,reason:f.get('reason')})
+      setMessage('Awaiting approval · '+result.calls+' tool calls · '+result.cost+' simulation credits')
+      await reload()
+    })}>
+      <label>Refund in rupees<input name="rupees" type="number" step="0.01" min="0.01" max="750" required defaultValue="750"/></label>
+      <label>Refund reason<select name="reason"><option>damaged</option><option>duplicate</option><option>returned</option></select></label>
+      <button>Request sandbox refund</button>
+    </form>}
+    {message&&<p>{message}</p>}
+    <details><summary>Recent agent runs</summary>
+      <p>Each run allows 10 calls, 12 simulation credits and two minutes. Five identical failures stop it early.</p>
+      {runs.map(r=><p key={r.id}><strong>{r.state.replaceAll('_',' ')}</strong> · {r.calls} calls · {r.cost} credits<code>{r.id}</code></p>)}
+    </details>
+    {!items.length&&<p>No refund requests.</p>}
+    {items.map(item=><div key={item.operation}>
+      <h3>₹{item.amount/100} · {item.reason} · {item.state==='checking'?'Checking refund':item.state}</h3>
+      {item.state==='review'&&<p role="alert">Outcome unknown. A supervisor must verify the order receipt before any new request.</p>}
+      <code>Order {item.order_id}</code><code>Operation {item.operation}</code>
+      <p>Attempts {item.attempt} · Approval deadline {new Date(item.expires).toLocaleString()}</p>
+      {!item.mine&&item.state==='pending'&&['owner','reviewer'].includes(role)&&
+        <div className="bar">{['approved','rejected'].map(decision=><button key={decision} onClick={()=>run(async()=>{
+          await api(path+'/'+item.operation,{decision})
+          await reload()
+        })}>{decision==='approved'?'Approve refund':'Reject refund'}</button>)}</div>}
+      <details><summary>Activity history</summary>
+        {item.history.map((e,i)=><p key={i}>{new Date(e.at).toLocaleTimeString()} · {e.state} · {e.actor}</p>)}
+      </details>
+    </div>)}
   </div>
 }
