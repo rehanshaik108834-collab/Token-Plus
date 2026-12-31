@@ -1,0 +1,98 @@
+# Demo-only release. Select a distinct Compose project, image tag and hostname.
+x-runtime: &runtime
+  image: ${TP_IMAGE:?set TP_IMAGE}
+  restart: unless-stopped
+  mem_limit: 384m
+  cpus: 1
+  pids_limit: 128
+  read_only: true
+  tmpfs: [/tmp:size=32m]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: {driver: local, options: {max-size: "10m", max-file: "3"}}
+services:
+  gateway:
+    <<: *runtime
+    networks: [ingress, data, tools, providers]
+    cpus: 2
+    ports: !reset []
+    environment:
+      TP_LOCAL_OIDC: "0"
+      OWNER_SUBJECT: ""
+      OIDC_ISSUER: ""
+      OIDC_AUDIENCE: ""
+      OIDC_JWKS_URL: ""
+      TP_METRICS: "0"
+  orders:
+    <<: *runtime
+    networks: [tools, ledger]
+  worker:
+    <<: *runtime
+    networks: [tools, data]
+  mock-a:
+    <<: *runtime
+    networks: [providers]
+  mock-b:
+    <<: *runtime
+    networks: [providers]
+  migrate:
+    networks: [data]
+    image: ${TP_IMAGE:?set TP_IMAGE}
+    mem_limit: 384m
+  db:
+    networks: [data, ledger]
+    mem_limit: 768m
+    cpus: 2
+    restart: unless-stopped
+  redis:
+    networks: [data]
+    mem_limit: 256m
+    command: [redis-server, --maxmemory, 160mb, --maxmemory-policy, noeviction]
+    restart: unless-stopped
+  edge:
+    networks: [public, ingress]
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    mem_limit: 192m
+    ports: ["${TP_BIND:-127.0.0.1}:${TP_HTTPS:-4443}:443", "${TP_BIND:-127.0.0.1}:${TP_HTTP:-4080}:80"]
+    environment:
+      TP_DOMAIN: ${TP_DOMAIN:-localhost}
+    volumes:
+      - ./infra/release/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls-data:/data
+      - tls-config:/config
+    depends_on:
+      gateway: {condition: service_healthy}
+networks:
+  public:
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.0/27"
+  ingress:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.32/27"
+  ledger:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.96/27"
+  data:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.64/27"
+  tools:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.128/27"
+  providers:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${TP_SUBNET_PREFIX:-10.231.74}.160/27"
+volumes:
+  tls-data:
+  tls-config:

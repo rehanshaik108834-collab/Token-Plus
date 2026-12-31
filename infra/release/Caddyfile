@@ -1,0 +1,24 @@
+{$TP_DOMAIN} {
+  header {
+    -Server
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy no-referrer
+    Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+  }
+  @demo path /demo /support /assets/* /v1/demo /v1/demo/activity /v1/chat/completions /ready
+  handle @demo {
+    request_body {
+      max_size 16KB
+    }
+    reverse_proxy gateway:4100 {
+      flush_interval -1
+    }
+  }
+  handle / {
+    redir /demo 302
+  }
+  handle {
+    respond 404
+  }
+}
