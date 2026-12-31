@@ -14,12 +14,16 @@ import { createClient } from 'redis'
 const env=process.env
 if(!env.DATABASE_URL && (env.HOST??'127.0.0.1')!=='127.0.0.1')
   throw Error('Standalone simulator requires loopback')
-const db=env.DATABASE_URL?new pg.Pool({...runtimeConnection(env.DATABASE_URL),connectionTimeoutMillis:1500,query_timeout:1500}):null
+const db=env.DATABASE_URL?new pg.Pool({...runtimeConnection(env.DATABASE_URL),
+  application_name:env.TP_PROFILE==='local'?'tp-profile-gateway':'tp-gateway',
+  connectionTimeoutMillis:1500,query_timeout:1500}):null
 const redis=env.REDIS_URL?createClient({url:env.REDIS_URL,disableOfflineQueue:true}):null
 db?.on('error',()=>console.error(JSON.stringify({event:'db_unavailable'})))
 redis?.on('error',()=>console.error(JSON.stringify({event:'redis_unavailable'})))
 if(redis) void redis.connect().catch(()=>console.error(JSON.stringify({event:'redis_connect_failed'})))
 let draining=false
+const stopProfile=db&&env.TP_PROFILE==='local'
+  ?(await import('./profile.ts')).startProfile(db,runtimeConnection(env.DATABASE_URL!)):undefined
 async function ready(){
   if(draining) return false
   if(db) await scoped(db,'00000000-0000-0000-0000-000000000000',client=>
@@ -50,6 +54,7 @@ const server=app.listen(Number(env.PORT??4100),env.HOST??'127.0.0.1')
 function shutdown(){
   if(draining) return
   draining=true
+  stopProfile?.()
   const limit=setTimeout(()=>server.closeAllConnections(),8000)
   limit.unref()
   server.close(async()=>{

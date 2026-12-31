@@ -1,0 +1,5 @@
+# Disposable diagnostics only. Never add a public profiling route.
+services:
+  gateway:
+    environment:
+      TP_PROFILE: local
