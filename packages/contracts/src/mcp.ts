@@ -1,6 +1,7 @@
 import {z} from 'zod'
 
 export const identity=z.strictObject({org:z.uuid(),project:z.uuid(),customer:z.string().regex(/^[a-f0-9]{64}$/)})
+export const readOrder=identity.extend({demo:z.literal(true).optional()})
 export const refund=z.strictObject({order:z.uuid(),amount:z.number().int().min(1).max(75000),
   reason:z.enum(['damaged','duplicate','returned'])})
 export const submission=identity.extend({...refund.shape,operation:z.uuid(),attempt:z.number().int().min(1).max(2),expires:z.number().int()})

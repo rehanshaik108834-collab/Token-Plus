@@ -13,7 +13,7 @@ export async function processRefund(pool:pg.Pool,call:Tool,onlyOrg?:string){
     if(!f){await db.query('COMMIT');return false}
     const audit=(state:string)=>db.query("INSERT INTO refund_history VALUES ($1,$2,$3,$4,'worker')",[f.org_id,f.project,f.operation,state])
     const lookup=f.state==='checking'
-    if(!lookup&&(f.expired||!(await db.query('SELECT 1 FROM refund_authority WHERE operation=$1',[f.operation])).rowCount)){
+    if(!lookup&&(f.expired||!(await db.query('SELECT 1 FROM refund_authority WHERE operation=$1 UNION ALL SELECT 1 FROM demo_authority WHERE operation=$1',[f.operation])).rowCount)){
       const state=f.expired?'expired':'revoked'
       await db.query('UPDATE refunds SET state=$2 WHERE operation=$1',[f.operation,state])
       await audit(state)
