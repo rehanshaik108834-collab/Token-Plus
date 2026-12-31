@@ -1,10 +1,12 @@
+import {processRefund} from './agent/jobs.ts'
+import {orderClient} from './agent/client.ts'
 import {runtimeConnection} from './local-logins.ts'
 import pg from 'pg'
 import {settleNext} from './database.ts'
 import {setTimeout as wait} from 'node:timers/promises'
 
 if (!process.env.DATABASE_URL) throw Error('Independent worker requires DATABASE_URL')
-const db=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL), max:2, connectionTimeoutMillis:3000})
+const db=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL), max:3, connectionTimeoutMillis:3000})
 let stopping=false
 for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{stopping=true})
 db.on('error',()=>console.error(JSON.stringify({event:'worker_connection_error'})))
@@ -27,6 +29,16 @@ async function cleanup(){
   }
 }
 const sweeping=cleanup()
+async function refunds(){
+  if(!process.env.ORDERS_URL) return
+  const call=await orderClient('worker')
+  while(!stopping){
+    try{if(await processRefund(db,call)) continue}
+    catch{console.error(JSON.stringify({event:'refund_processing_failed'}))}
+    await wait(500)
+  }
+}
+const jobs=refunds()
 try {
   while(!stopping) {
     if (!await settleNext(db)) await wait(500)
@@ -34,6 +46,6 @@ try {
 } finally {
   stopping=true
   shutdown.abort()
-  await sweeping
+  await Promise.all([sweeping,jobs])
   await db.end()
 }
