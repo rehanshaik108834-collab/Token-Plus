@@ -21,6 +21,10 @@ test('runtime database boundary', async t=>{
   await denied('SET ROLE demo')
   await denied('SELECT digest FROM virtual_keys')
   await denied('UPDATE budgets SET cap=0 WHERE false')
+  await denied('SELECT * FROM store.orders')
+  await denied('UPDATE store.orders SET balance=0 WHERE false')
+  await denied('UPDATE refund_history SET state=state WHERE false')
+  await denied('SET ROLE tp_orders')
   if(service==='gateway'){
     await denied('SELECT public.settle_next_attempt()')
     await denied('SELECT public.purge_expired_demos()')
