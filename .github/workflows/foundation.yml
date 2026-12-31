@@ -37,6 +37,23 @@ jobs:
       - run: node scripts/check-demo.mjs
       - name: Verify Keycloak sign-in and workspace access in Chrome
         run: node scripts/check-login.mjs
+      - name: Verify two gateways behind HTTPS and restore one replica
+        env:
+          COMPOSE_PROJECT_NAME: tp-drill10
+          COMPOSE_FILE: compose.yaml:compose.release.yaml:compose.scale.yaml
+          TP_IMAGE: token-plus:dev
+          MOCK_DELAY: '40'
+          DEADLINE_MS: '5000'
+        run: |
+          trap 'docker compose down' EXIT
+          docker compose up --no-build -d --wait --wait-timeout 120
+          node scripts/check-isolation.mjs
+          node scripts/check-edge.mjs
+          node scripts/check-scale.mjs
+          export COMPOSE_FILE=compose.yaml:compose.release.yaml
+          docker compose up --no-build -d --scale gateway=1 --wait --wait-timeout 120
+          node scripts/check-isolation.mjs
+          node scripts/check-edge.mjs
       - if: failure()
         run: docker compose logs --tail 40
       - if: always()
