@@ -5,7 +5,8 @@ import {runtimeConnection} from '../src/local-logins.ts'
 import {gateway} from '../src/app.ts'
 import {chatLimit} from '../src/access/traffic.ts'
 const env=process.env
-const pool=new pg.Pool(runtimeConnection(env.DATABASE_URL!))
+const pool=new pg.Pool({...runtimeConnection(env.DATABASE_URL!),
+  ...(env.TEST_TRAFFIC==='lock'?{lock_timeout:250}:{})})
 const redis=createClient({url:env.REDIS_URL,disableOfflineQueue:true})
 await redis.connect()
 const app=gateway([env.MOCK_A!,env.MOCK_B!],Number(env.DEADLINE_MS),async()=>true,{

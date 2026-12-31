@@ -9,6 +9,7 @@ import pg from 'pg'
 import {runtimeConnection} from '../src/local-logins.ts'
 import {scoped} from '../src/access/tenant.ts'
 import {issue} from '../src/access/keys.ts'
+import {admit} from '../src/meter.ts'
 
 async function until(check:()=>Promise<boolean>){
   for(let i=0;i<160;i++){
@@ -123,7 +124,8 @@ test('two gateway processes share one budget and reserve each fallback independe
   assert.equal(primary,9)
 
   mode='timeout'
-  const fast=await start(1800)
+  // Reuse one bounded-lock fixture for the sequential failure cases.
+  const fast=await start(1800,'lock')
   const retry=await setup(150000)
   const response=await retry.send(fast)
   assert.equal(response.headers.get('x-attempts'),'2')
@@ -158,4 +160,45 @@ test('two gateway processes share one budget and reserve each fallback independe
   await until(async()=> (await retry.budget()).spent===50000)
   assert.equal((await retry.budget()).available,100000)
   assert.equal((await tight.budget()).held,80000)
+
+  // A lock timeout must reject before dispatch and never leak a hold.
+  mode='normal'
+  const stalled=await setup(150000)
+  const beforeCalls=primary+backup
+  await scoped(pool,org,async db=>{
+    await db.query('SELECT project FROM budgets WHERE project=$1 FOR UPDATE',[stalled.project])
+    const rejected=await stalled.send(fast)
+    assert.equal(rejected.status,503)
+    assert.equal((await rejected.json()).error,'reservation_unavailable')
+  })
+  assert.equal(primary+backup,beforeCalls)
+  assert.equal((await stalled.budget()).held,0)
+  const recovered=await stalled.send(fast)
+  assert.equal(recovered.status,200)
+  assert.match(await recovered.text(),/\[DONE\]/)
+  await until(async()=> (await stalled.budget()).spent===30000)
+  assert.equal(primary+backup,beforeCalls+1)
+  assert.equal((await stalled.budget()).held,0)
+
+  // Force a real PostgreSQL lock timeout on the first receipt write. Release
+  // the blocker when that transaction rolls back and let the retry succeed.
+  const writer=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL!),lock_timeout:500})
+  t.after(()=>writer.end())
+  const scope={org,projectId:stalled.project}
+  const attempt=await admit(writer,scope,randomUUID(),0,5000)
+  assert.ok(attempt)
+  const headers=new Headers({'x-attempt-id':attempt.id,'x-simulated-charge':'20000'})
+  let saved!:Promise<void>
+  await scoped(pool,org,async db=>{
+    await db.query('SELECT id FROM attempts WHERE id=$1 FOR UPDATE',[attempt.id])
+    const released=once(writer,'release',{signal:AbortSignal.timeout(5000)})
+    saved=attempt.confirm(headers)
+    void saved.catch(()=>{}) // Observe rejection below after the lock is released.
+    await released
+    assert.equal((await db.query('SELECT actual FROM attempts WHERE id=$1',[attempt.id])).rows[0].actual,null)
+  })
+  await saved
+  await attempt.confirm(headers)
+  await until(async()=> (await stalled.budget()).spent===50000)
+  assert.equal((await stalled.budget()).held,0)
 })
