@@ -16,6 +16,8 @@ const keys:string[]=[]
 const body=JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'What is your return policy?'}]})
 const direct='http://mock-a:4101/chat',proxy='http://gateway:4100/v1/chat/completions'
 const p95=(values:number[])=>values.sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
+const steady=process.env.TP_STEADY_RPS==='40'
+assert.ok(!process.env.TP_STEADY_RPS||steady,'Use 40 requests/s or leave TP_STEADY_RPS unset')
 async function stream(path:string,i:number,mode='uncached'){
   const start=performance.now()
   const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',
@@ -40,16 +42,27 @@ async function stream(path:string,i:number,mode='uncached'){
     if(mode==='slow') await wait(80)
   }
   assert.ok(done&&first&&text.includes('30 days'))
-  return {first,hit:r.headers.get('x-faq-cache')==='hit',id:r.headers.get('x-request-id')}
+  return {first,lag:0,hit:r.headers.get('x-faq-cache')==='hit',id:r.headers.get('x-request-id')}
 }
 
 async function batch(path:string,n=100,mode='uncached'){
   if(process.env.TP_BACK_TO_BACK!=='1') await wait(1500)
+  const startedAt=Date.now()
   const start=performance.now()
-  const results=await Promise.allSettled(Array.from({length:n},(_,i)=>stream(path,i,mode)))
+  const spaced=steady&&n===100
+  const results=await Promise.allSettled(Array.from({length:n},(_,i)=>spaced?scheduled(i):stream(path,i,mode)))
+  async function scheduled(i:number){
+    // Schedule from the original clock, independent of when responses finish.
+    const due=start+i*25
+    if(due>performance.now()) await wait(due-performance.now())
+    const lag=Math.max(0,performance.now()-due)
+    return {...await stream(path,i,mode),lag}
+  }
   const seconds=(performance.now()-start)/1000
   const ok=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
-  const row={path:path===proxy?'gateway':'direct',mode,n,errors:n-ok.length,
+  const row={path:path===proxy?'gateway':'direct',mode,startedAt,n,errors:n-ok.length,
+    ...(spaced?{targetRps:40,launchLagP95ms:+p95(ok.map(r=>r.lag))?.toFixed(2),
+      scheduledP95ms:+p95(ok.map(r=>r.first+r.lag))?.toFixed(2)}:{}),
     p95ms:+p95(ok.map(r=>r.first))?.toFixed(2),seconds:+seconds.toFixed(3),rps:+(ok.length/seconds).toFixed(2),
     hits:ok.filter(r=>r.hit).length,clientRSSMiB:Math.round(process.memoryUsage().rss/1048576)}
   console.log(JSON.stringify(row))
