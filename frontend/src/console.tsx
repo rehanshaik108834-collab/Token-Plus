@@ -1,3 +1,4 @@
+import {Activity} from './activity.tsx'
 import React,{useState} from 'react'
 import Keycloak from 'keycloak-js'
 import './console.css'
@@ -63,6 +64,7 @@ export function Console(){
       <small>ORGANIZATION ACCESS</small>
       <h1>Your AI workspace</h1>
       <p>Manage projects, invite teammates and control provider access.</p>
+      <p><a href="/demo">Try a 15-minute demo without signing in</a></p>
       <button disabled={busy} onClick={()=>client.login({redirectUri})}>{busy?'Checking session…':'Sign in with Keycloak →'}</button>
       <p className="hint">Local test accounts only. AI requests use simulators.</p>
     </div>:<>
@@ -159,6 +161,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
         {secret&&<div className="result">Save this key now<code data-testid="secret">{secret}</code><button className="quiet" onClick={()=>setSecret('')}>Hide key</button></div>}
       </>}
     </div>
+    {project&&(manage||m.role==='auditor')&&<Activity key={'activity'+path} load={q=>api(path+'/activity?search='+encodeURIComponent(q))}/>}
     {project&&<Refunds key={path} org={m.org} project={project} role={m.role} path={path+'/refunds'} run={run} submit={submit}/>}
     {project&&(manage||m.role==='auditor')&&<Budget key={project} path={path+'/budget'} owner={owner} run={run} submit={submit}/>}
     {owner&&<>
