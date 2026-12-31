@@ -10,6 +10,6 @@ COPY packages/contracts/package.json packages/contracts/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @tp/frontend build
-RUN install -d -m 0700 -o node -g node /run/tp/gateway /run/tp/worker
+RUN install -d -m 0700 -o node -g node /run/tp/gateway /run/tp/worker /run/tp/orders
 USER node
 CMD ["node","--import","tsx","backend/src/server.ts"]

@@ -13,7 +13,7 @@ async function readPassword(service:string){
 export function runtimeConnection(connectionString:string){
   const service=process.env.TP_LOCAL_SERVICE
   if(!service) return {connectionString}
-  if(service!=='gateway' && service!=='worker') throw Error('Unknown local service')
+  if(service!=='gateway' && service!=='worker' && service!=='orders') throw Error('Unknown local service')
   const user='tp_'+service
   if(connectionString!=='postgres://'+user+'@db:5432/tokenplus') throw Error('Unexpected local database target')
   return {host:'db',port:5432,database:'tokenplus',user,password:()=>readPassword(service)}
@@ -36,7 +36,7 @@ export async function provisionLocalLogins(connectionString:string){
       catch(e){ if((e as NodeJS.ErrnoException).code!=='EEXIST') throw e }
     }
     if((await readFile(file)).length!==32) throw Error('Invalid local vault key')
-    for(const service of ['gateway','worker']){
+    for(const service of ['gateway','worker','orders']){
       const role='tp_'+service
       const file='/run/tp/'+service+'/pgpass'
       const prefix='db:5432:tokenplus:'+role+':'
@@ -44,6 +44,12 @@ export async function provisionLocalLogins(connectionString:string){
         await writeFile(file,prefix+randomBytes(32).toString('hex')+'\n',{flag:'wx',mode:0o600})
       } catch(error){
         if((error as NodeJS.ErrnoException).code!=='EEXIST') throw error
+      }
+      if(service!=='orders'){
+        const path='/run/tp/'+service+'/orders.token'
+        try{await writeFile(path,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})}
+        catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST') throw e}
+        await writeFile('/run/tp/orders/'+service+'.token',await readFile(path),{mode:0o600})
       }
       const password=await readPassword(service)
       // PostgreSQL ALTER ROLE takes a literal. Only generated hex and fixed role names enter it.

@@ -32,17 +32,33 @@ services:
       - admin-socket:/var/run/postgresql:ro
       - gateway-login:/run/tp/gateway
       - worker-login:/run/tp/worker
+      - orders-login:/run/tp/orders
     command: ["node","--import","tsx","backend/src/setup.ts"]
     depends_on:
       db: {condition: service_healthy}
+  orders:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://tp_orders@db:5432/tokenplus
+      TP_LOCAL_SERVICE: orders
+    volumes: [orders-login:/run/tp/orders:ro]
+    command: ["node","--import","tsx","services/orders/src/server.ts"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4110/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      retries: 20
   worker:
     <<: *app
     environment:
       DATABASE_URL: postgres://tp_worker@db:5432/tokenplus
       TP_LOCAL_SERVICE: worker
+      ORDERS_URL: http://orders:4110/mcp
     volumes: [worker-login:/run/tp/worker:ro]
     command: ["node","--import","tsx","backend/src/worker.ts"]
     depends_on:
+      orders: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
   mock-a:
     <<: *app
@@ -58,6 +74,7 @@ services:
     environment:
       DATABASE_URL: postgres://tp_gateway@db:5432/tokenplus
       TP_LOCAL_SERVICE: gateway
+      ORDERS_URL: http://orders:4110/mcp
       TP_VAULT_KEY_FILE: /run/tp/gateway/vault.key
       HOST: "0.0.0.0"
       REDIS_URL: redis://redis:6379
@@ -71,6 +88,7 @@ services:
     volumes: [gateway-login:/run/tp/gateway:ro]
     ports: ["127.0.0.1:${GATEWAY_PORT:-4210}:4100"]
     depends_on:
+      orders: {condition: service_healthy}
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
       mock-a: {condition: service_started}
@@ -85,3 +103,4 @@ volumes:
   admin-socket:
   gateway-login:
   worker-login:
+  orders-login:
