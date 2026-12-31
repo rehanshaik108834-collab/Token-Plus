@@ -1,6 +1,6 @@
 # Progress
 
-Seven complete phases (2 through 5 and 7 through 9), two partial phases and one pending. See the [roadmap](ROADMAP.md) for task status.
+Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1, 6 and 10). See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -13,7 +13,7 @@ Seven complete phases (2 through 5 and 7 through 9), two partial phases and one 
 | 7 | [Complete · Sandbox agent and refunds](learning/refunds.md) | Crash recovery and single balance change verified locally |
 | 8 | [Complete · Local Nutrivo integration](learning/nutrivo.md) | Separate client branch for review. Live models remain deferred |
 | 9 | [Complete · Console and local demo](learning/activity.md) | Local monitoring verified. Public hosting remains in Phase 10 |
-| 10 | Pending | Benchmark and deploy |
+| 10 | [Partial · Local release rehearsal](RELEASE.md) | Uncached bursts, off-host recovery and public hosting |
 
 ## Phase 2 evidence
 
@@ -71,6 +71,13 @@ Seven complete phases (2 through 5 and 7 through 9), two partial phases and one 
 - The [membership test](../backend/tests/members.integration.ts) now uses the CI gateway deadline and requires the terminal stream marker. A shorter test deadline previously interrupted an otherwise healthy slow response.
 - The optional [monitoring exercise](../scripts/check-monitor.mjs) verified all four Grafana panels through Prometheus. Request history is asynchronous. The authoritative spending record is separate.
 
+## Phase 10 evidence
+
+- [Three matched pairs](BENCHMARK.md) completed with zero errors across 600 measured requests. Added p95 time to first text was 482.11, 1701.16 and 1924.20 ms. The final segmented network repeated all 600 without errors at 719.18, 307.02 and 742.40 ms added p95. All missed the 15 ms target. A separate burst returned 41 HTTP 503 responses. Reliability under consecutive bursts remains open.
+- Five k6 users completed 250 HTTP requests with no failures. This workload allows FAQ caching.
+- [Recovery drill](../scripts/check-recovery.mjs) verified worker survival, single settlement, authenticated backup restoration in the same PostgreSQL cluster and gateway/worker rollback to d23af1b and back. Both versions passed the local HTTPS checks.
+- [Local HTTPS and isolation](RELEASE.md) checked streaming, simulated failover, blocked private routes, TCP isolation and configured resource limits. The [API guide](API.md) distinguishes the demo from invited access.
+
 ## Next milestone
 
-Phase 10 covers the gateway overhead benchmark, restore and rollback checks, resource limits, deployment and release documentation. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
+The two unpaced reruns passed 1,200 measured calls but the earlier 503s remain unexplained. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

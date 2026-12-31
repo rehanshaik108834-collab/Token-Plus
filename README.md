@@ -4,6 +4,8 @@
 
 An Express and TypeScript gateway for controlling AI usage. This checkpoint is a **local simulation**. It uses sample answers, requires no provider keys and has no production authentication. Keep it on localhost.
 
+See the [API guide](docs/API.md), [local release rehearsal](docs/RELEASE.md) and [benchmark results](docs/BENCHMARK.md). The gateway missed its 15 ms target. Public deployment is still pending.
+
 ## Interactive demo
 
 Start the [local stack](#try-browser-sign-in) and open the [15-minute demo](http://127.0.0.1:4210/demo). Choose **Primary timeout**, run the request and expand the trace. Check the provider attempts, remaining budget and unresolved charge. The [activity walkthrough](docs/learning/activity.md) also covers the sandbox refund, alerts and optional Grafana dashboard.
