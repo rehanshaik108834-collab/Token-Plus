@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import type pg from 'pg'
-import {reserve,recordUsage,type Scope} from './database.ts'
+import {reserveWithReference,recordUsage,type Scope} from './database.ts'
 import {scoped} from './access/tenant.ts'
 import {traceParent} from '@tp/tracing'
 
@@ -10,12 +10,12 @@ const rates=[{provider:'mock-a',maximum:80000},{provider:'mock-b',maximum:50000}
 export async function admit(pool:pg.Pool,scope:Scope,requestId:string,index:number,deadlineMs:number,acquired?:()=>void){
   const id=randomUUID()
   const {provider,maximum}=rates[index]
-  const accepted=await scoped(pool,scope.org,db=>reserve(db,scope,id,maximum,{
+  const accepted=await scoped(pool,scope.org,db=>reserveWithReference(db,scope,id,maximum,{
     requestId,provider,rate:'sim-inr-v1',reviewMs:deadlineMs+5000,parent:traceParent()
   }),acquired)
   if(!accepted) return
   return {
-    id,
+    id,billingRef:accepted,
     async confirm(headers:Headers){
       const amount=headers.get('x-simulated-charge')
       if(headers.get('x-attempt-id')!==id || !amount || !/^\d{1,6}$/.test(amount) || Number(amount)>maximum) return

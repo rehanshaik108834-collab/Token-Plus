@@ -61,6 +61,7 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       const transport=AbortSignal.any([AbortSignal.timeout(remaining),stop.signal])
       const request=fetch(url+'/chat',{
         method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id,
+          ...(attempt?{'X-Billing-Reference':attempt.billingRef}:{}),
           ...(parent?{traceparent:parent}:{})},
         body:JSON.stringify({...call.body,fault}),signal:transport,redirect:'error'
       }).then(async response=>{

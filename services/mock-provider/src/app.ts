@@ -6,12 +6,26 @@ import { setTimeout as delay } from 'node:timers/promises'
 export function simulator(name: string, latency = 40) {
   const app = express()
   app.use(express.json({limit:'16kb'}))
+  // Simulator only. Keep a bounded statement independent of the stream receipt.
+  const receipts=new Map<string,{amount:number;until:number}>()
+  app.post('/billing/lookup',(req,res)=>{
+    const ref=req.body?.ref
+    const row=receipts.get(ref)
+    res.set('Cache-Control','no-store')
+    if(!row||row.until<=Date.now()) return void res.sendStatus(404)
+    res.json({ref,provider:name==='Mock A'?'mock-a':'mock-b',amount:row.amount})
+  })
   app.post('/chat', async (req, res) => {
     const span=remoteSpan('mock.chat',req.get('traceparent'))
     res.once('close',()=>finish(span,res.statusCode>=400||!res.writableFinished))
     const attempt=req.get('X-Attempt-ID')
     if(req.body.fault==='timeout'){await delay(800);return void res.sendStatus(504)}
     if(req.body.fault==='outage') return void res.sendStatus(503)
+    const ref=req.get('X-Billing-Reference')
+    if(ref&&/^[0-9a-f-]{36}$/.test(ref)&&!receipts.has(ref)){
+      if(receipts.size>=10000) receipts.delete(receipts.keys().next().value!)
+      receipts.set(ref,{amount:req.body.fault==='busy'?0:30000,until:Date.now()+3600000})
+    }
     if(attempt&&req.body.fault!=='missing') res.set({'X-Attempt-ID':attempt,'X-Simulated-Charge':req.body.fault==='busy'?'0':'30000'})
     if (req.body.fault === 'busy') return void res.sendStatus(429)
     const question = req.body.messages[0].content
