@@ -13,6 +13,9 @@ const ca=Buffer.from(process.env.TP_EDGE_CA!,'base64')
 const pool=new pg.Pool(runtimeConnection(process.env.DATABASE_URL!))
 const body=JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'What is your return policy?'}]})
 const round=(n:number)=>Number(n.toFixed(2))
+class AdmissionTimeout extends Error {
+  constructor(readonly id:string){ super('HTTP 503 admission_timeout') }
+}
 function latency(values:number[]){
   values.sort((a,b)=>a-b)
   const percentile=(p:number)=>round(values[Math.ceil(p*values.length)-1])
@@ -44,6 +47,10 @@ async function chat(key:string){
     }
   }
   const id=res.headers['x-request-id']
+  if(res.statusCode===503&&typeof id==='string'&&res.headers['retry-after']==='1'){
+    const denial=JSON.parse(data)
+    if(denial.error==='admission_timeout'&&denial.id===id) throw new AdmissionTimeout(id)
+  }
   if(res.statusCode!==200) throw Error('HTTP '+res.statusCode+' '+(data.match(/"error":"([a-z_]+)"/)?.[1]??'unknown'))
   assert.ok(typeof id==='string'&&first&&text.includes('30 days')&&done&&!data)
   assert.equal(res.headers['x-faq-cache'],'bypass')
@@ -51,7 +58,7 @@ async function chat(key:string){
 }
 
 async function run(label:string,lanes:number[],cycles:number){
-  const tenants=lanes.map(()=>({org:randomUUID(),project:randomUUID(),key:'',
+  const tenants=lanes.map(()=>({org:randomUUID(),project:randomUUID(),key:'',denied:[] as string[],
     results:[] as Awaited<ReturnType<typeof chat>>[],errors:[] as string[]}))
   try{
     for(const t of tenants) t.key=await scoped(pool,t.org,async db=>{
@@ -65,24 +72,29 @@ async function run(label:string,lanes:number[],cycles:number){
     await Promise.all(tenants.flatMap((t,i)=>Array.from({length:lanes[i]},async()=>{
       for(let j=0;j<cycles;j++){
         try{t.results.push(await chat(t.key))}
-        catch(error){t.errors.push(error instanceof Error?error.message:'unknown')}
+        catch(error){
+          if(process.env.TP_COUNT_TIMEOUTS==='1'&&error instanceof AdmissionTimeout) t.denied.push(error.id)
+          else t.errors.push(error instanceof Error?error.message:'unknown')
+        }
       }
     })))
     const end=Date.now()
     const ok=tenants.flatMap(t=>t.results),errors=tenants.flatMap(t=>t.errors)
-    const ids=ok.map(r=>r.id)
+    const denied=tenants.flatMap(t=>t.denied)
+    const ids=[...ok.map(r=>r.id),...denied]
     if(errors.length){
       console.error(label,{failed:errors.length,total:errors.length+ok.length,examples:[...new Set(errors)].slice(0,3)})
       throw Error('failed streams')
     }
+    assert.ok(ok.length,'No successful streams')
     console.log(JSON.stringify({label,start,end,ids,rps:round(ok.length*1000/(end-start)),
-      errors:errors.length,
+      errors:denied.length,completed:ok.length,tenantTimeouts:tenants.map(t=>t.denied.length),
       first:latency(ok.map(r=>r.first)),full:latency(ok.map(r=>r.full)),
-      tenantP95:tenants.map(t=>latency(t.results.map(r=>r.first)).p95)}))
+      tenantP95:tenants.map(t=>t.results.length?latency(t.results.map(r=>r.first)).p95:null)}))
     assert.equal(new Set(ids).size,cycles*lanes.reduce((a,b)=>a+b))
     for(let poll=0;poll<80;poll++){
-      const settled=await Promise.all(tenants.map((t,i)=>scoped(pool,t.org,async db=>{
-        const each=cycles*lanes[i]
+      const settled=await Promise.all(tenants.map(t=>scoped(pool,t.org,async db=>{
+        const each=t.results.length
         const {rows}=await db.query('SELECT request_id,provider,processed,actual FROM attempts')
         const b=(await db.query('SELECT spent,held FROM budgets')).rows[0]
         if(rows.length!==each||b.held||b.spent!==each*30000) return false

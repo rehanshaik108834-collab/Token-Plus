@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
 
 const replicas=Number(process.argv[2])
@@ -20,7 +21,11 @@ for(const [i,c] of containers.entries()){
 }
 const ca=compose('exec','-T','edge','cat','/data/caddy/pki/authorities/local/root.crt')
 const since=docker('exec',nodes[0],'date','+%s')
+const client=fileURLToPath(new URL('../backend/tests/scale-load.ts',import.meta.url))
+const countTimeouts=process.argv[3]==='--count-timeouts'
+assert.ok(process.argv.length===3||(process.argv.length===4&&countTimeouts))
 const batches=compose('run','--rm','--no-deps','-T','-e','TP_BENCH=tp-drill10',
+  '-v',client+':/app/backend/tests/scale-load.ts:ro','-e','TP_COUNT_TIMEOUTS='+Number(countTimeouts),
   '-e','TP_EDGE_CA='+Buffer.from(ca).toString('base64'),'gateway','node','--import','tsx',
   'backend/tests/scale-load.ts').split(/\r?\n/).map(line=>JSON.parse(line))
 assert.deepEqual(batches.map(b=>b.label),['warmup','10','40','100','quiet','mixed'])
@@ -29,20 +34,23 @@ const logs=containers.map(c=>docker('logs','--since',since,c.Id).split('\n').fla
   try{return [JSON.parse(line)]}catch{return []}
 }))
 const round=n=>Number(n.toFixed(2))
-for(const {ids,start,end,...batch} of batches.slice(1)){
+for(const {ids,start,end,...batch} of batches){
   const remaining=new Set(ids)
   const processes=logs.map(rows=>{
-    const count=rows.filter(r=>r.event==='request'&&remaining.delete(r.id)).length
+    const served=rows.filter(r=>r.event==='request'&&remaining.delete(r.id))
+    const count=served.length
+    const timeouts=served.filter(r=>r.status===503).length
     const samples=rows.filter(r=>r.at>=start&&r.at<=end)
     const resources=samples.filter(r=>r.event==='gateway_resources')
     const pool=samples.filter(r=>r.event==='pool_sample')
     const first=resources[0],last=resources.at(-1)
     assert.ok(resources.length>=2&&pool.length,'Too few samples for '+batch.label)
-    return {count,cores:round((last.cpuUs-first.cpuUs)/(last.at-first.at)/1000),
+    return {count,timeouts,cores:round((last.cpuUs-first.cpuUs)/(last.at-first.at)/1000),
       rssMiB:Math.ceil(Math.max(...resources.map(r=>r.rss))/1048576),
       used:Math.max(...pool.map(r=>r.used)),queued:Math.max(...pool.map(r=>r.queued))}
   })
   assert.equal(remaining.size,0)
+  assert.equal(processes.reduce((n,p)=>n+p.timeouts,0),batch.errors)
   assert.ok(processes.every(p=>p.count>0))
   console.log(JSON.stringify({replicas,image:containers[0].Image,ms:end-start,n:ids.length,...batch,processes}))
 }
