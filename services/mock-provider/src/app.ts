@@ -1,11 +1,14 @@
 import {extract} from './meals.ts'
 import express from 'express'
+import {finish,remoteSpan} from '@tp/tracing'
 import { setTimeout as delay } from 'node:timers/promises'
 
 export function simulator(name: string, latency = 40) {
   const app = express()
   app.use(express.json({limit:'16kb'}))
   app.post('/chat', async (req, res) => {
+    const span=remoteSpan('mock.chat',req.get('traceparent'))
+    res.once('close',()=>finish(span,res.statusCode>=400||!res.writableFinished))
     const attempt=req.get('X-Attempt-ID')
     if(req.body.fault==='timeout'){await delay(800);return void res.sendStatus(504)}
     if(req.body.fault==='outage') return void res.sendStatus(503)

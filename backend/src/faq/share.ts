@@ -3,6 +3,7 @@ import type {Response} from 'express'
 import {setTimeout as wait} from 'node:timers/promises'
 import {once} from 'node:events'
 import {Denied} from '../access/routes.ts'
+import {timed} from '@tp/tracing'
 
 type Redis=ReturnType<typeof createClient>
 type Produce=(signal:AbortSignal,write:(chunk:string|Uint8Array,attempt:number)=>Promise<void>)=>Promise<void>
@@ -56,7 +57,7 @@ export async function send(res:Response,data:string|Uint8Array,attempt:number,si
 export async function share(redis:Redis,key:string,id:string,res:Response,deadline:number,produce:Produce){
   const keys=[key+':cache',key+':leader',key+':readers']
   const ttl=String(Math.max(1,deadline-Date.now())+5000)
-  const [state,run]=await redis.eval(join,{keys,arguments:[id,ttl]}).catch(()=>{
+  const [state,run]=await timed('redis.faq',()=>redis.eval(join,{keys,arguments:[id,ttl]})).catch(()=>{
     throw new Denied(503,'faq_unavailable')
   }) as string[]
   const log=key+':frames:'+run

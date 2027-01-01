@@ -1,4 +1,5 @@
 import type {createClient} from 'redis'
+import {timed} from '@tp/tracing'
 
 export type Project={org:string;projectId:string}
 export const counterKey=({org,projectId}:Project)=>'tp:v2:chat:{'+org+':'+projectId+'}'
@@ -45,10 +46,10 @@ export function chatLimit(redis:ReturnType<typeof createClient>|null,requests=60
     // A simulator token is a whitespace-delimited word. Allow the route output ceiling
     // on each of at most two attempts. Charge the ceiling for the full window.
     const ceiling=2*(content.trim().split(/\s+/).length+output)
-    const result=await redis.eval(acquire,{
+    const result=await timed('redis.limits',()=>redis.eval(acquire,{
       keys:[key,key+':tokens',active],
       arguments:[requests,tokens,publicReader?60:concurrency,ceiling,deadlineMs+1000,id].map(String)
-    })
+    }))
     if(result!=='ok') return String(result)
     return {
       release:()=>redis.zRem(active,id),

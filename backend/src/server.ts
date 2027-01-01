@@ -1,4 +1,5 @@
 import {startMetrics} from './telemetry.ts'
+import {shutdownTraces} from '@tp/tracing'
 import {orderClient} from './agent/client.ts'
 import express from 'express'
 import {fileURLToPath} from 'node:url'
@@ -63,6 +64,7 @@ function shutdown(){
   server.close(async()=>{
     if(redis?.isOpen) redis.destroy()
     await closeMetrics?.()
+    await shutdownTraces()
     await db?.end()
     clearTimeout(limit)
   })

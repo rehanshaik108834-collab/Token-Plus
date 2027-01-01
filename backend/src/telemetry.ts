@@ -1,4 +1,4 @@
-import {TracerProvider} from '@opentelemetry/sdk-trace'
+import {finish,inRequest,requestSpan} from '@tp/tracing'
 import {MeterProvider} from '@opentelemetry/sdk-metrics'
 import {PrometheusExporter} from '@opentelemetry/exporter-prometheus'
 import {pino} from 'pino'
@@ -6,22 +6,28 @@ import type {RequestHandler} from 'express'
 import type pg from 'pg'
 import {scoped} from './access/tenant.ts'
 
-const tracer=new TracerProvider({}).getTracer('token-plus.gateway')
 const log=pino({base:null,timestamp:false},{write:line=>console.log(line.trimEnd())})
 let meter=new MeterProvider({})
+let attempts=meter.getMeter('token-plus').createCounter('tp_provider_attempts')
+export function providerAttempt(index:number,failed:boolean){
+  attempts.add(1,{provider:index?'mock-b':'mock-a',outcome:failed?'failed':'ok'})
+}
 export function startMetrics(){
   meter=new MeterProvider({readers:[new PrometheusExporter({port:9464,host:'0.0.0.0'})]})
+  attempts=meter.getMeter('token-plus').createCounter('tp_provider_attempts')
+  for(const provider of ['mock-a','mock-b']) attempts.add(0,{provider,outcome:'failed'})
   return ()=>meter.shutdown()
 }
 export function observe(pool?:pg.Pool):RequestHandler{
   const metrics=meter.getMeter('token-plus')
   const count=metrics.createCounter('tp_gateway_requests')
   const declined=metrics.createCounter('tp_admission_rejections')
+  declined.add(0,{reason:'admission_timeout'})
   const latency=metrics.createHistogram('tp_gateway_duration_ms')
   return (req,res,next)=>{
     const start=Date.now()
     const id=res.get('X-Request-ID')!
-    const span=tracer.startSpan('gateway.request')
+    const span=requestSpan()
     const trace=span.spanContext().traceId
     const events:{event:string;ms:number}[]=[]
     res.set('X-Trace-ID',trace)
@@ -39,8 +45,8 @@ export function observe(pool?:pg.Pool):RequestHandler{
       const cache=res.get('X-FAQ-Cache')??'none'
       const outcome=!res.writableFinished?'disconnected':status>=400?res.locals.reason??'error':
         scope&&route==='chat'&&!res.locals.complete?'incomplete':'complete'
-      span.setAttributes({status,outcome})
-      span.end()
+      span.setAttributes({status,route:scope?route:'other',outcome:status>=400?'rejected':outcome})
+      finish(span,status>=500||outcome==='incomplete'||outcome==='disconnected')
       if(['POST','PUT','DELETE'].includes(req.method))
         log.info({event:'request',id,trace,method:req.method,status,durationMs:elapsed,outcome,
           ...(scope&&status>=500?{stage:events.at(-1)?.event,waiting:pool?.waitingCount}:{})})
@@ -56,6 +62,6 @@ export function observe(pool?:pg.Pool):RequestHandler{
         [scope.org,scope.projectId,id,trace,route,status,outcome,cache,res.locals.fault,elapsed,JSON.stringify(events)]))
         .catch(()=>log.warn({event:'history_write_failed',id}))
     })
-    next()
+    inRequest(span,next)
   }
 }

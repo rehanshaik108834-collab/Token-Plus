@@ -4,6 +4,8 @@ import {admit} from '../meter.ts'
 import {Denied,type Access} from '../access/routes.ts'
 import type {Project} from '../access/traffic.ts'
 import {events} from './events.ts'
+import {child,finish,traceParent} from '@tp/tracing'
+import {providerAttempt} from '../telemetry.ts'
 
 type Call={
   fault?:string;step?:(event:string)=>void
@@ -29,6 +31,7 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
     }
     let outcome:Outcome='neutral',started=false,writing=false,dispatched=false
     let receipt:Promise<void>|undefined
+    let span:ReturnType<typeof child>
     try{
       call.step?.(name+' reserving')
       const attempt=access?await admit(access.pool,scope,id,index,deadlineMs,()=>call.step?.(name+' connection')).catch(()=>{
@@ -43,6 +46,9 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       call.step?.(name+' reserved')
       dispatched=true
       sent++
+      span=child('provider.stream')
+      span?.setAttribute('provider',index?'mock-b':'mock-a')
+      const parent=span&&traceParent(span)
       // Keep a silent primary eligible to deliver a receipt until the original
       // deadline. The losing response can never write to the client.
       const fault=index&&call.fault!=='outage'?undefined:call.fault
@@ -54,7 +60,8 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       },{once:true})
       const transport=AbortSignal.any([AbortSignal.timeout(remaining),stop.signal])
       const request=fetch(url+'/chat',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id},
+        method:'POST',headers:{'Content-Type':'application/json','X-Attempt-ID':attempt?.id??id,
+          ...(parent?{traceparent:parent}:{})},
         body:JSON.stringify({...call.body,fault}),signal:transport,redirect:'error'
       }).then(async response=>{
         call.step?.(name+' headers')
@@ -97,6 +104,11 @@ export async function dispatch(call:Call,disconnect:AbortSignal,
       if(!disconnect.aborted&&!writing) outcome='failed'
       if(started||disconnect.aborted) break
     }finally{
+      if(dispatched){
+        const failed=outcome==='failed'||typeof outcome==='number'
+        finish(span,failed)
+        if(outcome!=='neutral') providerAttempt(index,failed)
+      }
       // Close a streamed request only after its write settles. Late receipts on
       // timed-out calls keep their own hold and cannot delay the next attempt.
       if(started) await receipt

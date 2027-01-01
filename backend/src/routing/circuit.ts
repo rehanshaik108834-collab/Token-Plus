@@ -1,5 +1,6 @@
 import type {createClient} from 'redis'
 import {randomUUID} from 'node:crypto'
+import {timed} from '@tp/tracing'
 
 type Redis=ReturnType<typeof createClient>
 export type Outcome='ok'|'failed'|'neutral'|number
@@ -50,7 +51,7 @@ export function retryDelay(header:string|null,now=Date.now()){
 
 export async function permit(redis:Redis,org:string,index:number,deadlineMs:number){
   const keys=['tp:circuit:v1:'+org+':mock-'+index]
-  const epoch=await redis.eval(acquire,{keys,arguments:[randomUUID(),String(deadlineMs+1000)]})
+  const epoch=await timed('redis.circuit',()=>redis.eval(acquire,{keys,arguments:[randomUUID(),String(deadlineMs+1000)]}))
   if(typeof epoch!=='string') return
   return (result:Outcome)=>redis.eval(report,{keys,arguments:[epoch,String(result),randomUUID()]})
 }

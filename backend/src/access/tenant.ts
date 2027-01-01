@@ -1,20 +1,23 @@
 import type pg from 'pg'
+import {timed} from '@tp/tracing'
 
 // Keep the role and tenant on one connection for one transaction only.
 async function transaction<T>(pool:pg.Pool, role:"access"|"directory", task:(db:pg.PoolClient)=>Promise<T>,acquired?:()=>void) {
-  const db=await pool.connect()
-  let broken=false
-  try {
-    acquired?.()
-    // Batch fixed statements only. Tenant and actor values remain bound parameters.
-    await db.query(role==='access'?'BEGIN; SET LOCAL ROLE tp_access':'BEGIN; SET LOCAL ROLE tp_directory')
-    const result=await task(db)
-    await db.query('COMMIT')
-    return result
-  } catch(e) {
-    try { await db.query('ROLLBACK') } catch { broken=true }
-    throw e
-  } finally { db.release(broken) }
+  const db=await timed('postgres.acquire',()=>pool.connect())
+  return timed('postgres.transaction',async()=>{
+    let broken=false
+    try {
+      acquired?.()
+      // Batch fixed statements only. Tenant and actor values remain bound parameters.
+      await db.query(role==='access'?'BEGIN; SET LOCAL ROLE tp_access':'BEGIN; SET LOCAL ROLE tp_directory')
+      const result=await task(db)
+      await db.query('COMMIT')
+      return result
+    } catch(e) {
+      try { await db.query('ROLLBACK') } catch { broken=true }
+      throw e
+    } finally { db.release(broken) }
+  })
 }
 
 export function scoped<T>(pool:pg.Pool,org:string,task:(db:pg.PoolClient)=>Promise<T>,acquired?:()=>void){
