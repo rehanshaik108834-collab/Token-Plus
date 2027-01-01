@@ -32,6 +32,8 @@ Run the [horizontal scaling walkthrough](learning/scaling.md) to check HTTPS tra
 
 ## Measure separately
 
+For the [one and two gateway benchmark](learning/scale-load.md), use the profile overlay and the dedicated client described there. Restore the base single-gateway release for the tests below.
+
 Run with no builds or other load tests in progress. The Node client creates temporary synthetic organizations, bypasses the FAQ cache and verifies every stream. k6 checks sustained demo traffic with ordinary FAQ caching. Its HTTP duration measures the full response. See [measurements](BENCHMARK.md).
 
 ```powershell

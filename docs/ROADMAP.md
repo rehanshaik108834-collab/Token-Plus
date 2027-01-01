@@ -81,6 +81,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] [Profile connection queues, PostgreSQL locks and timer delays](learning/queueing.md) under bursts and scheduled uncached arrivals
 - [x] [Bound waiting and protect tenant capacity](learning/admission.md) with deadline, disconnect, revocation, overload and ledger tests
 - [x] [Run two gateways behind Caddy](learning/scaling.md) and verify shared spending, FAQ reuse, rate limiting, failure recovery and scale-down
+- [x] [Benchmark one and two gateways over HTTPS](learning/scale-load.md) in both orders with resource samples and quiet-tenant probes
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network

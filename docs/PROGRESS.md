@@ -105,6 +105,10 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 - After the readiness checks stabilized, the surviving gateway handled four streams. The restored pair split four more 2/2. All eight charges settled with no remaining holds.
 - Scale-down, network isolation, local TLS and single-replica image rollback passed. On a repeat scale-down Docker Desktop returned an inspection error. Retrying restored one healthy gateway and the HTTPS and isolation checks passed again. This one-host test does not establish a throughput gain or continuity during a host outage.
 
+### Local gateway capacity comparison
+
+The [paired HTTPS benchmark](learning/scale-load.md) passed in both orders. Four runs verified 6,480 streams including warm-up, one processed receipt each and zero outstanding holds. At 100 concurrent streams, one gateway completed 53.76 and 64.10 answers/s. Two completed 81.82 and 115.01, using roughly twice the gateway CPU. Short tenant probes varied. The 15 ms overhead target and sustained fairness remain open.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

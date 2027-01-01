@@ -1,5 +1,7 @@
 # Time to first text
 
+See the [one versus two gateway comparison](learning/scale-load.md) for HTTPS throughput, first text, completion times and resource costs under concurrency. That experiment measures end-to-end latency separately from the direct-provider comparison below.
+
 See the [follow-up performance and reliability tests](learning/performance.md) for per-stage measurements and receipt verification. The results below preserve the original rehearsal.
 
 **The 15 ms target was missed in all three pairs.** These observations describe local simulated traffic. They do not establish sustainable production capacity. The gateway delivered correct answers during the paced test, but failed requests in a separate burst test remain a release risk.
