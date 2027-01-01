@@ -27,9 +27,12 @@ Use an OIDC access token for management. [Sign in and assign roles](learning/ten
 | Projects | GET or POST O/projects |
 | Keys | GET or POST P/keys, POST P/keys/:id/rotate or P/keys/:id/revoke |
 | Credentials | GET, PUT or DELETE O/providers/:provider |
+| Credential history | GET O/security-events (owner or auditor). Optional positive bigint string `before`. Returns `{events,next}` with up to 50 rows. |
 | Spending | GET or PUT P/budget, POST P/budget/attempts/:attempt/resolve |
 | FAQ and activity | GET or PUT P/faq, GET P/activity |
 | Agent and approvals | GET P/runs, GET P/refunds, POST P/refunds/:operation |
+
+Key creation, rotation and provider saves share [30 successful writes per minute](learning/security.md) per organization and actor. A full window returns HTTP 429 with `credential_write_limit`. Revocations and provider removal remain available. Expired keys cannot be rotated.
 
 See [management validation and roles](../backend/src/access/routes.ts), [refund examples](learning/refunds.md) and [Nutrivo integration](learning/nutrivo.md). The data API uses scoped project keys. POST `/meals/drafts` requires a meals key. Live provider calls remain disabled.
 

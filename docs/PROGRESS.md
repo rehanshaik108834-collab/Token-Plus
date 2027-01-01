@@ -123,6 +123,10 @@ The [pool study](learning/pools.md) compares a single gateway with two replicas 
 
 The [monitoring rehearsal](learning/tracing.md) connected one gateway request to both simulated providers and the settlement worker in a 19-span Grafana trace. A cache hit skipped new provider and worker work. The browser displayed the trace, all metric queries returned data, the provider warning fired live, and rule fixtures verified firing and recovery for both warnings. With Jaeger stopped, a stream settled once with no outstanding holds. Export remains optional and local.
 
+### Credential security
+
+The [credential tests](learning/security.md) verified isolated history for owners and auditors, rejected expired rotations and produced one winner for two simultaneous rotations. After one provider save, 29 of 31 concurrent creations succeeded. Both remaining calls returned 429. Revocations and provider removal still worked. The gateway ran as UID 1000 and both runtime database checks passed. All 202 package resolutions included SHA-512 integrity metadata. External dependency advisory review remains open.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
