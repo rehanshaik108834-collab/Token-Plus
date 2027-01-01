@@ -1,5 +1,7 @@
 # When a busy organization delays its neighbors
 
+This experiment predates the [shared connection budget](pools.md). To reproduce the two-gateway figures, explicitly set `GATEWAY_DB_POOL_MAX=10` per replica. Current defaults give each replica five connections and three verification slots.
+
 A customer asks a support question just after six companies send bursts of requests. Even if the support team has its whole budget available, its request still has to get a turn to verify its key. The old scheduler put every key in one line until PostgreSQL identified the organization. The existing tenant rotation started after that wait.
 
 ## What changed

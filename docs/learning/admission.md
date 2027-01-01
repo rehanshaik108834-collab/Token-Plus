@@ -10,7 +10,7 @@ A busy support bot can send more requests than PostgreSQL and the providers can 
 4. **Reserve only after admission.** Existing Redis project limits, privacy checks and atomic PostgreSQL spending reservations remain in force. Time spent waiting counts against the dispatch deadline. Admission refusals never run these operations. They return a request ID and a one-second retry hint.
 5. **Clean up.** Closing a waiting connection removes its timer and queue entry. Closing an admitted response releases its slot once. A key verification already executing keeps its slot until the lookup finishes. Shared FAQ producers retain their own Redis leases and can outlive an individual reader.
 
-The six key checks leave some room in a ten-connection pool for other work, without guaranteeing dedicated connections. Health and management routes bypass these queues but still share dependencies. These are provisional limits on HTTP work in one process. More replicas increase the local capacity. Redis quotas and PostgreSQL budgets still apply across replicas. This design does not bound all incoming sockets or guarantee fairness before authentication.
+The [pool budget](pools.md) allows six simultaneous key checks on a single gateway or three each on the default pair. This leaves some room for other work without guaranteeing dedicated connections. Health and management routes bypass these queues but still share dependencies. These are provisional limits on HTTP work in one process. Redis quotas and PostgreSQL budgets still apply across replicas. This design does not bound all incoming sockets or guarantee fairness before authentication.
 
 ## What the client sees
 

@@ -115,6 +115,10 @@ The [updated HTTPS benchmark](learning/scale-load.md) measured 6,480 attempts in
 
 The [fixed-rate experiment](learning/fairness.md) checked 3,240 measured requests and 120 warm-ups. All settled once with no holds. In four mixed batches per version, quiet tenants' P95 key wait fell from 414–734 ms to 124–242 ms with one gateway. Busy tenants waited longer for first text. Revocation and cancellation tests passed. A separate two-gateway run and 600 survivor probes passed. Scheduling hints are local to each gateway.
 
+### PostgreSQL pool budget
+
+The [pool study](learning/pools.md) compares a single gateway with two replicas sharing ten application connections. Each scaled gateway now defaults to five connections and three simultaneous verification slots. Across 13 trials, 6,151 measured answers completed and 349 timed out before admission. The final two-gateway repeat completed 488/500. All charges reconciled. The extra reservation queue was discarded. Sustained overload remains open.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

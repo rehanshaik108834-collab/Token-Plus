@@ -1,5 +1,7 @@
 # Comparing one and two Express gateways
 
+These historical measurements used ten connections per replica. To repeat them set `GATEWAY_DB_POOL_MAX=10` for both configurations. The [equal-budget comparison](pools.md) explains the current two-gateway default of five each.
+
 The [client](../../backend/tests/scale-load.ts) runs in its own container. It connects to Caddy by service name with TLS server name and Host set to localhost, trusting the rehearsal CA. Both configurations pay the cost of TLS, routing, authentication, Redis limits, PostgreSQL reservations and a complete streamed answer. The simulator waits 40 ms between words. The FAQ cache is bypassed.
 
 ## Reproduce

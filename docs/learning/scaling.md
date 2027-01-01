@@ -19,7 +19,7 @@ flowchart TD
 |---|---|---|
 | Keys, budgets, attempts, activity | PostgreSQL | Both replicas see one ledger. The atomic reservation protects the cap. |
 | Rate limits, FAQ entries, circuit state | Redis | A different process can replay the approved answer and still count that request. |
-| Waiting requests, open streams, database pool | Each Express process | Each process has its own limits. An open stream cannot migrate. Two gateways can open twenty application database connections combined. |
+| Waiting requests, open streams, database pool | Each Express process | Each process has its own limits. An open stream cannot migrate. The default two-gateway overlay splits [ten application connections](pools.md) into two pools of five. |
 
 Caddy checks each upstream's `/ready` every two seconds with a one-second timeout. The route requires HTTP 200. Health checks can take time to detect a failure. A request sent in that window can fail. The proxy forwards chunks promptly and does not retry POST requests. Replaying a request whose charge is unknown could create a duplicate attempt. The gateway's own provider fallback still follows its separate reservation rules.
 
@@ -34,6 +34,8 @@ Least connections favors an available gateway with fewer active requests. This h
 ## Run the local exercise
 
 Use a clean, disposable `tp-drill10` project. Follow the [release setup](../RELEASE.md) through the image build, using a fresh tag. Use the default Compose container names and loopback bindings, a 40 ms mock delay and no competing clients. Do not use an invited or customer environment. The exercise stops the second gateway and restarts it in a finally block.
+
+After scaling down, Compose can keep gateway 2. Before scaling back up, run `docker compose down` only on that disposable project, without removing volumes. This prevents Compose assigning 2 and 3 when the proxy expects 1 and 2.
 
 ```powershell
 $env:COMPOSE_FILE='compose.yaml;compose.release.yaml;compose.scale.yaml'

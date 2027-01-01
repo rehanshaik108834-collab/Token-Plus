@@ -84,7 +84,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] [Benchmark one and two gateways over HTTPS](learning/scale-load.md) in both orders with resource samples and quiet-tenant probes
 - [x] Reproduce proxy 503s with a replica offline and check 600 concurrent survivor probes using least connections
 - [x] [Rotate verification by recently verified organization](learning/fairness.md) and compare quiet and busy tenants under scheduled bursts in both orders
-- [ ] Measure sustained tenant latency with a fixed arrival rate and equal aggregate connection budgets. Investigate admission timeouts and upstream resets.
+- [x] [Compare PostgreSQL pools](learning/pools.md) at equal aggregate application limits, inspect plans and verify uncharged admission timeouts
+- [ ] Measure sustained tenant latency on a dedicated load host with cold and warm keys. Investigate remaining admission timeouts and upstream resets.
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network
