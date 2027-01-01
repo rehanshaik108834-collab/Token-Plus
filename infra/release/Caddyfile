@@ -12,10 +12,16 @@
       max_size 16KB
     }
     reverse_proxy {$TP_UPSTREAMS:gateway:4100} {
-      lb_policy round_robin
+      lb_policy least_conn
+      # Retire idle upstream sockets before the Node HTTP server closes them.
+      transport http {
+        keepalive 2s
+      }
       health_uri /ready
       health_interval 2s
       health_timeout 1s
+      # Avoid ejecting the only gateway on one delayed probe.
+      health_fails 2
       health_status 200
       # Never replay a POST that may have reached a provider.
       lb_retries 0
