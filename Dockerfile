@@ -7,6 +7,7 @@ COPY frontend/package.json frontend/
 COPY services/mock-provider/package.json services/mock-provider/
 COPY services/orders/package.json services/orders/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/tracing/package.json packages/tracing/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @tp/frontend build

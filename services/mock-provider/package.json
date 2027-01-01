@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@tp/tracing": "workspace:*",
     "express": "^5.1.0"
   }
 }
