@@ -34,7 +34,7 @@ async function ready(){
   return !redis || (redis.isReady && await redis.ping()==='PONG')
 }
 async function allowDemo(ip:string){
-  if(!redis?.isReady) return false
+  if(!redis?.isReady) throw Error('Demo limiter unavailable')
   const count=await redis.eval(`
     local n=redis.call('INCR',KEYS[1])
     if n==1 then redis.call('EXPIRE',KEYS[1],60) end

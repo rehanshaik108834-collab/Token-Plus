@@ -290,6 +290,12 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.equal(failure.stage,'limits started')
   assert.ok(Number.isInteger(failure.waiting)&&failure.waiting>=0)
   logs.mock.restore()
+  const createDemo=()=>fetch(url+'/demo',{method:'POST'})
+  access.allowDemo=async()=>false
+  assert.equal((await createDemo()).status,429)
+  access.allowDemo=async()=>{throw Error('limiter offline')}
+  assert.equal((await createDemo()).status,503)
+  access.allowDemo=async()=>true
   const demo=await (await fetch(url+'/demo',{method:'POST'})).json()
   created.push(demo.org)
   assert.equal((await check(demo.key))?.demo,true)

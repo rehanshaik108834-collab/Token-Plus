@@ -77,7 +77,10 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
   demoRoutes(routes,access)
   routes.post('/demo',async(req,res)=>{
     if(!access.allowDemo) throw new Denied(503,'demo_unavailable')
-    if(!await access.allowDemo(req.ip??'unknown')) throw new Denied(429,'demo_limit')
+    const allowed=await access.allowDemo(req.ip??'unknown').catch(()=>{
+      throw new Denied(503,'demo_unavailable')
+    })
+    if(!allowed) throw new Denied(429,'demo_limit')
     const org=randomUUID()
     const project=randomUUID()
     const demo=await scoped(access.pool,org,async db=>{
@@ -116,7 +119,9 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
       try{
         if(res.destroyed) return
         res.locals.step('key lookup')
-        const scope=await authenticate(access.pool,header,()=>res.locals.step('key connection'))
+        const scope=await authenticate(access.pool,header,()=>res.locals.step('key connection')).catch(()=>{
+          throw new Denied(503,'key_verification_unavailable')
+        })
         if(!scope){
           lanes.forget(fingerprint)
           throw new Denied(401,'invalid_key')
