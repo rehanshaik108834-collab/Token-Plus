@@ -1,3 +1,4 @@
+import {checkOverdue,reconcile} from './reconcile.ts'
 import {processRefund} from './agent/jobs.ts'
 import {orderClient} from './agent/client.ts'
 import {runtimeConnection} from './local-logins.ts'
@@ -39,6 +40,20 @@ async function refunds(){
   }
 }
 const jobs=refunds()
+async function billing(){
+  let nextAlert=0
+  while(!stopping){
+    try{
+      if(Date.now()>=nextAlert){
+        await checkOverdue(db)
+        nextAlert=Date.now()+60000
+      }
+      if(await reconcile(db)) continue
+    }catch{console.error(JSON.stringify({event:'reconciliation_unavailable'}))}
+    await wait(1000)
+  }
+}
+const billingJobs=billing()
 try {
   let retryMs=500
   while(!stopping) {
@@ -59,7 +74,7 @@ try {
 } finally {
   stopping=true
   shutdown.abort()
-  await Promise.all([sweeping,jobs])
+  await Promise.all([sweeping,jobs,billingJobs])
   await db.end()
   await shutdownTraces()
 }
