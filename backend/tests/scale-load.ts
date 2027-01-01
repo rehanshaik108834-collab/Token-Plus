@@ -57,7 +57,7 @@ async function chat(key:string){
   return {id,first,full:performance.now()-start}
 }
 
-async function run(label:string,lanes:number[],cycles:number){
+async function run(label:string,lanes:number[],cycles:number,scheduled=false){
   const tenants=lanes.map(()=>({org:randomUUID(),project:randomUUID(),key:'',denied:[] as string[],
     results:[] as Awaited<ReturnType<typeof chat>>[],errors:[] as string[]}))
   try{
@@ -67,17 +67,34 @@ async function run(label:string,lanes:number[],cycles:number){
       await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,5000000)',[t.org,t.project])
       return (await issue(db,t.org,t.project))!.key
     })
+    // Give each key one verified request before the fixed-rate experiment.
+    const warm=scheduled?await Promise.all(tenants.map(t=>chat(t.key))):[]
     await wait(500)
     const start=Date.now()
-    await Promise.all(tenants.flatMap((t,i)=>Array.from({length:lanes[i]},async()=>{
-      for(let j=0;j<cycles;j++){
+    const lag:number[]=[]
+    async function send(t:typeof tenants[number],due?:number){
+        if(due!==undefined){
+          await wait(Math.max(0,due-Date.now()))
+          lag.push(Math.max(0,Date.now()-due))
+        }
         try{t.results.push(await chat(t.key))}
         catch(error){
           if(process.env.TP_COUNT_TIMEOUTS==='1'&&error instanceof AdmissionTimeout) t.denied.push(error.id)
           else t.errors.push(error instanceof Error?error.message:'unknown')
         }
+    }
+    if(scheduled){
+      // Schedule independently of completion. Each quiet tenant follows the burst.
+      const sends=[]
+      for(let j=0;j<cycles;j++) for(const [i,t] of tenants.entries()){
+        for(let k=0;k<lanes[i];k++) sends.push(send(t,start+j*2000+(i<4?20:0)))
       }
-    })))
+      await Promise.all(sends)
+    }else{
+      await Promise.all(tenants.flatMap((t,i)=>Array.from({length:lanes[i]},async()=>{
+        for(let j=0;j<cycles;j++) await send(t)
+      })))
+    }
     const end=Date.now()
     const ok=tenants.flatMap(t=>t.results),errors=tenants.flatMap(t=>t.errors)
     const denied=tenants.flatMap(t=>t.denied)
@@ -87,21 +104,42 @@ async function run(label:string,lanes:number[],cycles:number){
       throw Error('failed streams')
     }
     assert.ok(ok.length,'No successful streams')
-    console.log(JSON.stringify({label,start,end,ids,rps:round(ok.length*1000/(end-start)),
+    const report={label,start,end,ids,rps:round(ok.length*1000/(end-start)),
       errors:denied.length,completed:ok.length,tenantTimeouts:tenants.map(t=>t.denied.length),
       first:latency(ok.map(r=>r.first)),full:latency(ok.map(r=>r.full)),
-      tenantP95:tenants.map(t=>t.results.length?latency(t.results.map(r=>r.first)).p95:null)}))
+      tenantP95:tenants.map(t=>t.results.length?latency(t.results.map(r=>r.first)).p95:null)}
     assert.equal(new Set(ids).size,cycles*lanes.reduce((a,b)=>a+b))
     for(let poll=0;poll<80;poll++){
-      const settled=await Promise.all(tenants.map(t=>scoped(pool,t.org,async db=>{
-        const each=t.results.length
+      const settled=await Promise.all(tenants.map((t,i)=>scoped(pool,t.org,async db=>{
+        const expected=t.results.map(r=>r.id)
+        if(scheduled) expected.push(warm[i].id)
+        const each=expected.length
         const {rows}=await db.query('SELECT request_id,provider,processed,actual FROM attempts')
         const b=(await db.query('SELECT spent,held FROM budgets')).rows[0]
         if(rows.length!==each||b.held||b.spent!==each*30000) return false
-        assert.deepEqual(rows.map(r=>r.request_id).sort(),t.results.map(r=>r.id).sort())
+        assert.deepEqual(rows.map(r=>r.request_id).sort(),expected.sort())
         return rows.every(r=>r.provider==='mock-a'&&r.actual===30000&&r.processed)
       })))
-      if(settled.every(Boolean)) return
+      if(settled.every(Boolean)){
+        if(!scheduled) return console.log(JSON.stringify(report))
+        const traces=await Promise.all(tenants.map(t=>scoped(pool,t.org,async db=>
+          (await db.query('SELECT events FROM request_history WHERE id=ANY($1::uuid[])',[t.results.map(r=>r.id)])).rows)))
+        if(traces.flat().length!==ok.length){await wait(250);continue}
+        function group(from:number,to:number){
+          const group=tenants.slice(from,to)
+          const first=group.flatMap(t=>t.results.map(r=>r.first))
+          const queue=traces.slice(from,to).flat().map(({events})=>{
+            const ms=(name:string)=>events.find((e:{event:string})=>e.event===name).ms
+            return ms('key lookup')-ms('admission started')
+          })
+          if(!group.length) return
+          assert.ok(first.length)
+          return {completed:first.length,timeouts:group.flatMap(t=>t.denied).length,
+            first:latency(first),keyWait:latency(queue)}
+        }
+        console.log(JSON.stringify({...report,lag:latency(lag),quiet:group(0,4),busy:group(4,10)}))
+        return
+      }
       await wait(250)
     }
     assert.fail('unsettled or mismatched ledger')
@@ -111,8 +149,13 @@ async function run(label:string,lanes:number[],cycles:number){
 }
 
 try{
+  if(process.env.TP_FAIRNESS==='1'){
+    await run('quiet-only',[1,1,1,1],6,true)
+    for(let i=1;i<=2;i++) await run('neighbors-'+i,[1,1,1,1,8,8,8,8,8,8],6,true)
+  }else{
   await run('warmup',Array(10).fill(4),2)
   for(const concurrency of [10,40,100]) await run(String(concurrency),Array(10).fill(concurrency/10),400/concurrency)
   await run('quiet',Array(4).fill(1),5)
   await run('mixed',[1,1,1,1,10,10,10,10,10,10],5)
+  }
 }finally{await pool.end()}

@@ -22,13 +22,15 @@ for(const [i,c] of containers.entries()){
 const ca=compose('exec','-T','edge','cat','/data/caddy/pki/authorities/local/root.crt')
 const since=docker('exec',nodes[0],'date','+%s')
 const client=fileURLToPath(new URL('../backend/tests/scale-load.ts',import.meta.url))
-const countTimeouts=process.argv[3]==='--count-timeouts'
+const fairness=process.argv[3]==='--fairness'
+const countTimeouts=fairness||process.argv[3]==='--count-timeouts'
 assert.ok(process.argv.length===3||(process.argv.length===4&&countTimeouts))
 const batches=compose('run','--rm','--no-deps','-T','-e','TP_BENCH=tp-drill10',
+  '-e','TP_FAIRNESS='+Number(fairness),
   '-v',client+':/app/backend/tests/scale-load.ts:ro','-e','TP_COUNT_TIMEOUTS='+Number(countTimeouts),
   '-e','TP_EDGE_CA='+Buffer.from(ca).toString('base64'),'gateway','node','--import','tsx',
   'backend/tests/scale-load.ts').split(/\r?\n/).map(line=>JSON.parse(line))
-assert.deepEqual(batches.map(b=>b.label),['warmup','10','40','100','quiet','mixed'])
+assert.deepEqual(batches.map(b=>b.label),fairness?['quiet-only','neighbors-1','neighbors-2']:['warmup','10','40','100','quiet','mixed'])
 await wait(500)
 const logs=containers.map(c=>docker('logs','--since',since,c.Id).split('\n').flatMap(line=>{
   try{return [JSON.parse(line)]}catch{return []}
