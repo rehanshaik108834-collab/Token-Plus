@@ -127,6 +127,10 @@ The [monitoring rehearsal](learning/tracing.md) connected one gateway request to
 
 The [credential tests](learning/security.md) verified isolated history for owners and auditors, rejected expired rotations and produced one winner for two simultaneous rotations. After one provider save, 29 of 31 concurrent creations succeeded. Both remaining calls returned 429. Revocations and provider removal still worked. The gateway ran as UID 1000 and both runtime database checks passed. All 202 package resolutions included SHA-512 integrity metadata. External dependency advisory review remains open.
 
+### Dependency recovery
+
+The [local recovery drill](learning/resilience.md) exposed an orders crash during PostgreSQL shutdown. After the fix, both gateway and orders recovered without process restarts. Redis downtime blocked new work while an active stream finished. A pending receipt survived database restart and settled once. Across six simulated attempts, ₹9 settled and ₹21 stayed reserved for three missing receipts. At a ₹30 cap the next request returned 402 without another attempt. Refund recovery tests also passed.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

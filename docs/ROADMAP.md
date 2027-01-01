@@ -87,6 +87,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] [Compare PostgreSQL pools](learning/pools.md) at equal aggregate application limits, inspect plans and verify uncharged admission timeouts
 - [x] [Trace gateway, PostgreSQL, Redis, simulated provider and settlement work](learning/tracing.md) and verify Grafana and Prometheus alerts
 - [x] [Audit credential changes](learning/security.md), test concurrent rotation and enforce per-actor write limits with emergency revocation available
+- [x] [Exercise Redis, PostgreSQL, worker and mock provider outages](learning/resilience.md) and verify orders recovery and strict budget accounting
 - [ ] Review dependency advisories and define credential history retention before public deployment
 - [ ] Measure sustained tenant latency on a dedicated load host with cold and warm keys. Investigate remaining admission timeouts and upstream resets.
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic

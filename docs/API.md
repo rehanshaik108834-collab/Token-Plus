@@ -2,6 +2,10 @@
 
 Use synthetic data only. For local development the base URL is http://127.0.0.1:4210/v1. The [release rehearsal](RELEASE.md) exposes a smaller API on https://localhost:4443/v1. Its certificate uses a local CA. The [HTTPS test](../scripts/check-edge.mjs) reads the CA directly from the test proxy.
 
+## Temporary failures
+
+During [dependency outages](learning/resilience.md), chat can return 503 with `key_verification_unavailable` or `traffic_check_unavailable` before dispatch. Demo creation returns 503 with `demo_unavailable` when it cannot check the quota. A confirmed demo limit returns 429. A 503 with `providers_unavailable` can leave unsettled reservations. Check request activity before resubmitting.
+
 ## Try the demo
 
 1. POST `/demo` with JSON `{}`. Keep the returned `key` in memory for this 15-minute demo. Send it as `Authorization: Bearer <key>` on the following requests. Creation is limited to 10 per minute per gateway-visible IP. Behind the rehearsal proxy visitors share one quota.
