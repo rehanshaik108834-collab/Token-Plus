@@ -18,6 +18,7 @@ test('runtime database boundary', async t=>{
   const denied=async(sql:string)=>assert.rejects(db.query(sql),{code:'42501'})
   await denied('CREATE TABLE public.runtime_probe(id integer)')
   await denied('SELECT * FROM schema_versions')
+  await denied('SELECT * FROM security_events')
   await denied('SET ROLE demo')
   await denied('SELECT digest FROM virtual_keys')
   await denied('UPDATE budgets SET cap=0 WHERE false')

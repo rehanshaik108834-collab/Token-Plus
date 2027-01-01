@@ -1,3 +1,4 @@
+import {recordChange,credentialCapacity} from './security-events.ts'
 import {demoRoutes} from '../demo.ts'
 import {activity} from '../activity.ts'
 import {agent,inbox,decide,decision,contextSchema} from '../agent/tools.ts'
@@ -28,7 +29,7 @@ function parse<T>(schema:z.ZodType<T>,input:unknown) {
   if(!result.success) throw new Denied(400,'invalid_request')
   return result.data
 }
-export type Context={search?:unknown;db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
+export type Context={before?:unknown;search?:unknown;db:pg.PoolClient;org:string;actor:Identity;role?:string;body:unknown;params:Record<string,string>}
 
 export function management(access:Access,external:ReturnType<typeof Router>,deadlineMs:number,gates:ReturnType<typeof admission>){
   const routes=Router()
@@ -66,7 +67,7 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
               [org,parse(z.uuid(),params.project),actor.issuer,actor.subject])
             if(!grant.rowCount) throw new Denied(403,'project_forbidden')
           }
-          return task({db,org,actor,role,body:req.body,params,search:req.query.search})
+          return task({db,org,actor,role,body:req.body,params,before:req.query.before,search:req.query.search})
         })
         if(result===undefined) res.sendStatus(202)
         else res.json(result)
@@ -188,6 +189,17 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
       })(req,res,next)
     })
   }
+  routes.get(base+'/security-events',action([...owner,'auditor'],async({db,org,before})=>{
+    const cursor=parse(z.string().regex(/^[1-9][0-9]{0,18}$/)
+      .refine(value=>value.length<19||value<='9223372036854775807').optional(),before)
+    const {rows}=await db.query(`SELECT id,occurred_at,actor_issuer,actor_subject,action,
+      project_id,key_id,replacement_id,provider FROM security_events
+      WHERE org_id=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT 51`,[org,cursor])
+    return {events:rows.slice(0,50),next:rows.length>50?rows[49].id:null}
+  }))
+  async function requireCapacity(ctx:Context){
+    if(!await credentialCapacity(ctx)) throw new Denied(429,'credential_write_limit')
+  }
   const credentials=base+'/providers/:provider'
   const providerName=z.enum(['groq','gemini'])
   const apiKey=z.strictObject({apiKey:z.string().min(12).max(512).regex(/^[!-~]+$/)})
@@ -196,21 +208,26 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
     const result=await db.query('SELECT 1 FROM provider_secrets WHERE org_id=$1 AND provider=$2',[org,provider])
     return {provider,configured:!!result.rowCount}
   }))
-  routes.put(credentials,action(owner,async({db,org,params,body})=>{
+  routes.put(credentials,action(owner,async ctx=>{
+    const {db,org,params,body}=ctx
     const provider=parse(providerName,params.provider)
     const input=parse(apiKey,body)
     if(!access.vault) throw new Denied(503,'vault_unavailable')
+    await requireCapacity(ctx)
     const ciphertext=access.vault.seal(org,provider,input.apiKey)
     const result=await db.query(`INSERT INTO provider_secrets(org_id,provider,ciphertext)
       SELECT org_id,$2,$3 FROM organizations WHERE org_id=$1 AND demo_until IS NULL
       ON CONFLICT (org_id,provider) DO UPDATE SET ciphertext=excluded.ciphertext`,
       [org,provider,ciphertext])
     if(!result.rowCount) throw new Denied(403,'provider_forbidden')
+    await recordChange(ctx,{action:'provider.set',provider})
     return {provider,configured:true}
   }))
-  routes.delete(credentials,action(owner,async({db,org,params})=>{
+  routes.delete(credentials,action(owner,async ctx=>{
+    const {db,org,params}=ctx
     const provider=parse(providerName,params.provider)
-    await db.query('DELETE FROM provider_secrets WHERE org_id=$1 AND provider=$2',[org,provider])
+    const removed=await db.query('DELETE FROM provider_secrets WHERE org_id=$1 AND provider=$2',[org,provider])
+    if(removed.rowCount) await recordChange(ctx,{action:'provider.remove',provider})
     return {provider,configured:false}
   }))
   routes.post(base+'/invitations',action(owner,async({db,org,actor,body})=>{
@@ -327,22 +344,33 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
       ORDER BY expires_at,id`,[org,project])
     return result.rows
   }))
-  routes.post(keys,action(developers,async({db,org,params,body})=>{
+  routes.post(keys,action(developers,async ctx=>{
+    const {db,org,params,body}=ctx
     const {purpose}=parse(z.strictObject({purpose:z.enum(['chat','meals']).default('chat')}),body??{})
-    const result=await issue(db,org,parse(z.uuid(),params.project),purpose)
+    const project=parse(z.uuid(),params.project)
+    await requireCapacity(ctx)
+    const result=await issue(db,org,project,purpose)
     if(!result) throw new Denied(404,'project_missing')
+    await recordChange(ctx,{action:'key.issue',keyId:result.id})
     return result
   }))
   for(const operation of ['rotate','revoke']){
-    routes.post(keys+'/:id/'+operation,action(developers,async({db,org,params})=>{
+    routes.post(keys+'/:id/'+operation,action(developers,async ctx=>{
+      const {db,org,params}=ctx
       const project=parse(z.uuid(),params.project)
+      const keyId=parse(z.uuid(),params.id)
+      if(operation==='rotate') await requireCapacity(ctx)
       const result=await db.query(`UPDATE virtual_keys SET revoked_at=now()
-        WHERE org_id=$1 AND project_id=$2 AND id=$3 AND revoked_at IS NULL RETURNING purpose`,
-        [org,project,parse(z.uuid(),params.id)])
+        WHERE org_id=$1 AND project_id=$2 AND id=$3 AND revoked_at IS NULL AND expires_at>clock_timestamp() RETURNING purpose`,
+        [org,project,keyId])
       if(!result.rowCount) throw new Denied(404,'key_missing')
-      if(operation==='revoke') return {revoked:true}
+      if(operation==='revoke'){
+        await recordChange(ctx,{action:'key.revoke',keyId})
+        return {revoked:true}
+      }
       const replacement=await issue(db,org,project,result.rows[0].purpose)
       if(!replacement) throw new Denied(404,'project_missing')
+      await recordChange(ctx,{action:'key.rotate',keyId,replacement:replacement.id})
       return replacement
     }))
   }

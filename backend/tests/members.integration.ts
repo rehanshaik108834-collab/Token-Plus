@@ -213,6 +213,66 @@ test('memberships and single-use invitations on a reused PostgreSQL connection',
   assert.ok(await resolveProviderKey(pool,vault,scopeA,'gemini'))
   await request('admin',keys+'/'+scopeA.keyId+'/revoke',{})
   assert.equal(await resolveProviderKey(pool,vault,scopeA,'gemini'),undefined)
+  const history=path+'/security-events'
+  for(const actor of ['dev','eve']) await request(actor,history,undefined,403)
+  for(const invalid of ['0','x','9223372036854775808','1&before=2']){
+    await request('reader',history+'?before='+invalid,undefined,400)
+  }
+  const page=await request('reader',history)
+  assert.deepEqual(page,await request('admin',history))
+  for(const value of [example.apiKey,replacement.apiKey,sealed,issued.key,digest(issued.key),invite.token]){
+    assert.ok(!JSON.stringify(page).includes(value))
+  }
+  assert.deepEqual(page.events.filter((e:any)=>e.provider==='groq').map((e:any)=>e.action),
+    ['provider.remove','provider.set','provider.set'])
+  const change=page.events.find((e:any)=>e.key_id===issued.id)
+  assert.equal(change.action,'key.rotate')
+  assert.equal(change.actor_subject,'dev')
+  assert.equal(change.replacement_id,rotated.id)
+  assert.deepEqual((await request('reader',history+'?before='+page.events[0].id)).events,page.events.slice(1))
+  await scoped(pool,created[1],async db=>{
+    const visible=await db.query('SELECT DISTINCT org_id FROM security_events')
+    assert.deepEqual(visible.rows,[{org_id:created[1]}])
+  })
+  for(const sql of ['DELETE FROM security_events','UPDATE security_events SET action=action',
+    "INSERT INTO security_events(org_id,actor_issuer,actor_subject,action,provider) VALUES ($1,'test','admin','provider.set','groq')"]){
+    await assert.rejects(scoped(pool,created[0],db=>db.query(sql,sql.startsWith('INSERT')?[created[1]]:[])),{code:'42501'})
+  }
+  await scoped(pool,created[0],db=>db.query('UPDATE virtual_keys SET expires_at=now() WHERE id=$1',[privateKey.id]))
+  await request('admin',privateKeys+'/'+privateKey.id+'/rotate',{},404)
+  assert.deepEqual(await request('reader',history),page)
+  // Retain the single-connection checks above, then race writers on independent sessions.
+  const writers=new pg.Pool({...runtimeConnection(process.env.DATABASE_URL),max:4})
+  t.after(()=>writers.end())
+  access.pool=writers
+  const write=async(target:string)=>fetch(url+'/organizations'+target,{
+    method:'POST',headers:{Authorization:'Bearer admin','Content-Type':'application/json'},body:'{}'})
+  const race=await request('admin',keys,{})
+  const rotations=await Promise.all([1,2].map(()=>write(keys+'/'+race.id+'/rotate')))
+  assert.deepEqual(rotations.map(r=>r.status).sort(),[200,404])
+  const winner=await rotations.find(r=>r.ok)!.json()
+  assert.equal(await check(race.key),undefined)
+  const fresh='/'+(await request('admin','',{name:'Burst'})).org
+  created.push(fresh.slice(1))
+  const target=fresh+'/projects/'+(await request('admin',fresh+'/projects',{name:'Burst'})).id+'/keys'
+  await save('admin',fresh+'/providers/groq',example)
+  const burst=await Promise.all(Array.from({length:31},()=>write(target)))
+  assert.equal(burst.filter(r=>r.status===200).length,29)
+  assert.equal(burst.filter(r=>r.status===429).length,2)
+  const activeKeys=await request('admin',target)
+  assert.equal(activeKeys.length,29)
+  await request('admin',target+'/'+activeKeys[0].id+'/rotate',{},429)
+  await remove('admin',fresh+'/providers/groq')
+  for(const key of activeKeys) await request('admin',target+'/'+key.id+'/revoke',{})
+  const recent=await request('admin',fresh+'/security-events')
+  assert.equal(recent.events.length,50)
+  const earlier=await request('admin',fresh+'/security-events?before='+recent.next)
+  assert.equal(earlier.next,null)
+  assert.equal(earlier.events.length,10)
+  assert.equal(new Set([...recent.events,...earlier.events].map(e=>e.id)).size,60)
+  assert.ok(await check(winner.key))
+  await save('admin',different,example)
+  access.pool=pool
   const lines=logs.mock.calls.map(c=>String(c.arguments[0]))
   assert.ok(lines.some(line=>JSON.parse(line).method==='PUT'))
   for(const line of lines){
