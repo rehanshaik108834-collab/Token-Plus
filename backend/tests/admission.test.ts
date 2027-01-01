@@ -1,6 +1,40 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {admission,AdmissionQueue} from '../src/access/admission.ts'
+import {admission,AdmissionQueue,VerificationLanes} from '../src/access/admission.ts'
+
+test('unknown fingerprints share a line, verified keys rotate by organization',async()=>{
+  const lanes=new VerificationLanes()
+  const q=new AdmissionQueue({active:1,waiting:8,tenantActive:1,tenantWaiting:8})
+  const enqueue=(key:string)=>enter(q,lanes.lane(key))
+  const first=await permit(enqueue('cold'))
+  const cold=enqueue('other'),unknown=enqueue('new')
+  assert.equal(q.size.lines,1)
+  lanes.remember('a1','org-a')
+  lanes.remember('a2','org-a')
+  lanes.remember('b','org-b')
+  const a=enqueue('a1'),alsoA=enqueue('a2'),quiet=enqueue('b')
+  assert.equal(q.size.lines,3)
+  first.release()
+  for(const pending of [cold,a,quiet,unknown,alsoA]) (await permit(pending)).release()
+  assert.deepEqual(q.size,{active:0,waiting:0,lines:0})
+})
+
+test('scheduling hints refresh on verification, expire, evict and forget',t=>{
+  t.mock.timers.enable({apis:['Date'],now:100})
+  const lanes=new VerificationLanes(2,10)
+  lanes.remember('a','one')
+  lanes.remember('b','two')
+  t.mock.timers.tick(5)
+  lanes.remember('a','one')
+  lanes.remember('c','three')
+  assert.equal(lanes.lane('b'),'anonymous')
+  lanes.forget('c')
+  assert.equal(lanes.lane('c'),'anonymous')
+  t.mock.timers.tick(5)
+  assert.equal(lanes.lane('a'),'one')
+  t.mock.timers.tick(5)
+  assert.equal(lanes.lane('a'),'anonymous')
+})
 
 const queue=(active=1)=>new AdmissionQueue({active,waiting:3,tenantActive:1,tenantWaiting:2})
 const enter=(q:AdmissionQueue,id:string,signal=new AbortController().signal)=>q.enter(id,Date.now()+3000,signal)

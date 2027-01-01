@@ -119,6 +119,27 @@ test('overload isolates tenants and rejects work before spending', {timeout:6000
   assert.equal(await (await send(a.chat.key)).text(),answer)
   await until(async()=> (await ledger(orgs[0])).spent===60000)
   assert.equal(calls,3)
+  // Hold verification so we can observe the real middleware's queue grouping.
+  gates.keys=new AdmissionQueue({active:1,waiting:5,tenantActive:1,tenantWaiting:5})
+  const pinned=await gates.keys.enter('anonymous',Date.now()+5000,new AbortController().signal)
+  assert.ok(typeof pinned==='object')
+  const cancel=new AbortController()
+  const queuedKeys=[a.chat.key,a.chat.key,b.chat.key,'invalid-a','invalid-b']
+  const pending=queuedKeys.map(key=>assert.rejects(send(key,false,cancel.signal),{name:'AbortError'}))
+  try{
+    await until(()=>gates.keys.size.waiting===5)
+    assert.equal(gates.keys.size.lines,3,'Two known organizations and one unknown line')
+  }finally{
+    cancel.abort()
+    await Promise.all(pending)
+    await until(()=>gates.keys.size.waiting===0)
+    pinned.release()
+  }
+  // A recent scheduling hint must never authorize a revoked key.
+  await scoped(pool,orgs[1],db=>db.query('UPDATE virtual_keys SET revoked_at=now() WHERE id=$1',[b.chat.id]))
+  assert.equal((await send(b.chat.key)).status,401)
+  assert.deepEqual(await ledger(orgs[1]),{spent:30000,held:0,attempts:1})
+  assert.equal(calls,3)
   for(const gate of [gates.keys,gates.requests]) assert.deepEqual(gate.size,{active:0,waiting:0,lines:0})
   const metrics=await (await fetch('http://127.0.0.1:9464/metrics')).text()
   const rejected=metrics.split('\n').filter(line=>line.startsWith('tp_admission_rejections'))

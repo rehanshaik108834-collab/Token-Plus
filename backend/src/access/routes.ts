@@ -11,7 +11,7 @@ import {randomUUID} from 'node:crypto'
 import {authenticate,digest,secret,issue} from './keys.ts'
 import {z} from 'zod'
 import {scoped,directory} from './tenant.ts'
-import type {admission,AdmissionQueue} from './admission.ts'
+import {VerificationLanes,type admission,type AdmissionQueue} from './admission.ts'
 import type {Identity,Verify} from './identity.ts'
 
 export type Access = { orders?:Tool; pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
@@ -32,6 +32,7 @@ export type Context={search?:unknown;db:pg.PoolClient;org:string;actor:Identity;
 
 export function management(access:Access,external:ReturnType<typeof Router>,deadlineMs:number,gates:ReturnType<typeof admission>){
   const routes=Router()
+  const lanes=new VerificationLanes()
   async function identify(header?:string){
     if(!access.verify) throw new Denied(503,'identity_unconfigured')
     const token=header?.match(/^Bearer (\S+)$/i)?.[1]
@@ -106,17 +107,22 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
       if(result==='cancelled') return
       return reject(result==='tenant'?'tenant_queue_full':result==='timeout'?'admission_timeout':'gateway_busy')
     }
+    const header=req.get('authorization')
+    const fingerprint=digest(header?.replace(/^Bearer /i,'Bearer ')??'')
     async function verify(){
-      // Unverified credentials never select a tenant's queue.
-      const slot=await enter(gates.keys,'anonymous')
+      const slot=await enter(gates.keys,lanes.lane(fingerprint))
       if(!slot) return
       try{
         if(res.destroyed) return
         res.locals.step('key lookup')
-        const scope=await authenticate(access.pool,req.get('authorization'),()=>res.locals.step('key connection'))
-        if(!scope) throw new Denied(401,'invalid_key')
+        const scope=await authenticate(access.pool,header,()=>res.locals.step('key connection'))
+        if(!scope){
+          lanes.forget(fingerprint)
+          throw new Denied(401,'invalid_key')
+        }
         const meals=req.path.toLowerCase().startsWith('/meals/')
         if(scope.purpose!==(meals?'meals':'chat')||(meals&&scope.demo)) throw new Denied(403,'key_scope_denied')
+        lanes.remember(fingerprint,scope.org)
         res.locals.step('key verified')
         return scope
       }finally{slot.release()}

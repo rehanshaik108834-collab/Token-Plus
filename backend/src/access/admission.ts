@@ -75,6 +75,26 @@ export class AdmissionQueue {
   }
 }
 
+// Only a scheduling hint. Every request must still authenticate in PostgreSQL.
+// A miss shares one line with all other unknown keys, irrespective of the
+// organization or project claimed by the caller.
+export class VerificationLanes {
+  private readonly recent=new Map<string,{org:string;until:number}>()
+  constructor(private readonly capacity=4096,private readonly ttlMs=60000){}
+  lane(fingerprint:string){
+    const hint=this.recent.get(fingerprint)
+    if(hint&&hint.until>Date.now()) return hint.org
+    this.recent.delete(fingerprint)
+    return 'anonymous'
+  }
+  remember(fingerprint:string,org:string){
+    this.recent.delete(fingerprint)
+    if(this.recent.size>=this.capacity) this.recent.delete(this.recent.keys().next().value!)
+    this.recent.set(fingerprint,{org,until:Date.now()+this.ttlMs})
+  }
+  forget(fingerprint:string){this.recent.delete(fingerprint)}
+}
+
 export function admission(){
   return {
     keys:new AdmissionQueue({active:6,waiting:120,tenantActive:6,tenantWaiting:120}),
