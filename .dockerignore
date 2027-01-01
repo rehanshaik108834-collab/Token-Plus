@@ -4,6 +4,15 @@
 **/.env*
 **/*.key
 **/*.pem
+**/.npmrc
+**/.netrc
+**/.pgpass
+**/.ssh
+**/.aws
+**/*.pfx
+**/*.p12
+**/secrets
+**/*.log
 **/.pgdata
 .pnpm-store
 docs
