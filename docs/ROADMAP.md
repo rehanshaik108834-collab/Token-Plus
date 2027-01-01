@@ -82,6 +82,8 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] [Bound waiting and protect tenant capacity](learning/admission.md) with deadline, disconnect, revocation, overload and ledger tests
 - [x] [Run two gateways behind Caddy](learning/scaling.md) and verify shared spending, FAQ reuse, rate limiting, failure recovery and scale-down
 - [x] [Benchmark one and two gateways over HTTPS](learning/scale-load.md) in both orders with resource samples and quiet-tenant probes
+- [x] Reproduce proxy 503s with a replica offline and check 600 concurrent survivor probes using least connections
+- [ ] Measure sustained tenant latency with a fixed arrival rate and equal aggregate connection budgets. Investigate admission timeouts and upstream resets.
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network

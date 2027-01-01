@@ -107,7 +107,9 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 
 ### Local gateway capacity comparison
 
-The [paired HTTPS benchmark](learning/scale-load.md) passed in both orders. Four runs verified 6,480 streams including warm-up, one processed receipt each and zero outstanding holds. At 100 concurrent streams, one gateway completed 53.76 and 64.10 answers/s. Two completed 81.82 and 115.01, using roughly twice the gateway CPU. Short tenant probes varied. The 15 ms overhead target and sustained fairness remain open.
+After a CI outage failure, [least-connections routing](learning/scaling.md) passed all 600 concurrent survivor probes. Under round robin 28 of 600 had failed with one replica offline. POST retries remain disabled.
+
+The [updated HTTPS benchmark](learning/scale-load.md) measured 6,480 attempts including warm-up. All 6,441 completed answers matched one receipt each, 39 admission timeouts were uncharged and zero holds remained. At 100 concurrent streams, one gateway completed 42.64 and 59.31 answers/s. Two completed 100.28 and 97.02, using roughly twice the gateway CPU. Separate failed batches and proxy changes are recorded with the results. The 15 ms overhead target, sustained fairness and overload reliability remain open.
 
 ## Next milestone
 
