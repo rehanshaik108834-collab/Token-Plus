@@ -49,6 +49,17 @@ jobs:
           docker compose up --no-build -d --wait --wait-timeout 120
           docker compose exec -T prometheus promtool test rules /etc/prometheus/alerts.test.yml
           node scripts/check-monitor.mjs --browser
+      - name: Verify dependency recovery and budget reconciliation
+        env:
+          COMPOSE_PROJECT_NAME: tp-resilience
+          COMPOSE_FILE: compose.yaml
+          GATEWAY_PORT: '4230'
+          MOCK_DELAY: '400'
+          DEADLINE_MS: '30000'
+        run: |
+          trap 'docker compose down' EXIT
+          docker compose up --no-build -d --wait --wait-timeout 120
+          node scripts/check-resilience.mjs
       - name: Verify two gateways behind HTTPS and restore one replica
         env:
           COMPOSE_PROJECT_NAME: tp-drill10
