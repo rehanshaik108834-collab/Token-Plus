@@ -73,6 +73,7 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://tp_gateway@db:5432/tokenplus
+      GATEWAY_DB_POOL_MAX: "${GATEWAY_DB_POOL_MAX:-10}"
       TP_LOCAL_SERVICE: gateway
       TP_METRICS: "1"
       ORDERS_URL: http://orders:4110/mcp

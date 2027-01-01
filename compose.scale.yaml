@@ -1,6 +1,8 @@
 # Two explicitly addressable upstreams so Caddy can check each replica.
 services:
   gateway:
+    environment:
+      GATEWAY_DB_POOL_MAX: "${GATEWAY_DB_POOL_MAX:-5}"
     deploy:
       replicas: 2
   edge:

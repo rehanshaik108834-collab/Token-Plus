@@ -4,6 +4,7 @@ import express from 'express'
 import {fileURLToPath} from 'node:url'
 import {loadVault} from './access/vault.ts'
 import {chatLimit} from './access/traffic.ts'
+import {admission,poolCapacity} from './access/admission.ts'
 import {runtimeConnection} from './local-logins.ts'
 import { gateway } from './app.ts'
 import { configuredVerifier } from './access/identity.ts'
@@ -14,7 +15,8 @@ import { createClient } from 'redis'
 const env=process.env
 if(!env.DATABASE_URL && (env.HOST??'127.0.0.1')!=='127.0.0.1')
   throw Error('Standalone simulator requires loopback')
-const db=env.DATABASE_URL?new pg.Pool({...runtimeConnection(env.DATABASE_URL),
+const capacity=poolCapacity(env.GATEWAY_DB_POOL_MAX)
+const db=env.DATABASE_URL?new pg.Pool({...runtimeConnection(env.DATABASE_URL),max:capacity,
   application_name:env.TP_PROFILE==='local'?'tp-profile-gateway':'tp-gateway',
   connectionTimeoutMillis:1500,query_timeout:1500}):null
 const redis=env.REDIS_URL?createClient({url:env.REDIS_URL,disableOfflineQueue:true}):null
@@ -41,7 +43,8 @@ async function allowDemo(ip:string){
 const vault=await loadVault(env.TP_VAULT_KEY_FILE)
 const closeMetrics=env.TP_METRICS==='1'?startMetrics():undefined
 const app=gateway([env.MOCK_A??'http://127.0.0.1:4101',env.MOCK_B??'http://127.0.0.1:4102'],
-  Number(env.DEADLINE_MS??5000),ready,db?{orders:env.ORDERS_URL?await orderClient('gateway'):undefined,pool:db,redis:redis??undefined,vault,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined)
+  Number(env.DEADLINE_MS??5000),ready,db?{orders:env.ORDERS_URL?await orderClient('gateway'):undefined,pool:db,redis:redis??undefined,vault,allowChat:chatLimit(redis),allowDemo,verify:configuredVerifier(env),bootstrap:env.OWNER_SUBJECT}:undefined,
+  admission(capacity))
 if(db){
   const dist=fileURLToPath(new URL('../../frontend/dist/',import.meta.url))
   app.use('/assets',express.static(dist+'assets'))

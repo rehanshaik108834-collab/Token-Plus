@@ -95,9 +95,18 @@ export class VerificationLanes {
   forget(fingerprint:string){this.recent.delete(fingerprint)}
 }
 
-export function admission(){
+// Keep aggregate verification capacity proportional when dividing one DB
+// connection budget across replicas. Six is the existing upper bound.
+export function poolCapacity(raw?:string){
+  if(raw===undefined) return 10
+  if(!/^(?:[5-9]|1[0-9]|20)$/.test(raw)) throw Error('GATEWAY_DB_POOL_MAX must be an integer from 5 to 20')
+  return Number(raw)
+}
+
+export function admission(connections=10){
+  const checks=Math.min(6,Math.floor(connections*0.6))
   return {
-    keys:new AdmissionQueue({active:6,waiting:120,tenantActive:6,tenantWaiting:120}),
+    keys:new AdmissionQueue({active:checks,waiting:120,tenantActive:checks,tenantWaiting:120}),
     requests:new AdmissionQueue({active:64,waiting:64,tenantActive:32,tenantWaiting:16}),
     waitMs:2000
   }

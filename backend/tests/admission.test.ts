@@ -1,6 +1,18 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {admission,AdmissionQueue,VerificationLanes} from '../src/access/admission.ts'
+import {admission,AdmissionQueue,VerificationLanes,poolCapacity} from '../src/access/admission.ts'
+
+test('gateway pools reject unsafe sizes and bound verification across replicas',async()=>{
+  assert.equal(poolCapacity(),10)
+  for(const raw of ['0','-1','4','21','5.5','5e0','10x','', ' 5']) assert.throws(()=>poolCapacity(raw))
+  for(const [max,slots] of [[5,3],[10,6],[20,6]]){
+    const {keys}=admission(poolCapacity(String(max)))
+    const entered=Array.from({length:slots+1},()=>enter(keys,'anonymous'))
+    assert.deepEqual(keys.size,{active:slots,waiting:1,lines:1})
+    for(const p of entered) (await permit(p)).release()
+    assert.equal(keys.size.active,0)
+  }
+})
 
 test('unknown fingerprints share a line, verified keys rotate by organization',async()=>{
   const lanes=new VerificationLanes()
