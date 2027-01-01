@@ -2,7 +2,7 @@ import {processRefund} from './agent/jobs.ts'
 import {orderClient} from './agent/client.ts'
 import {runtimeConnection} from './local-logins.ts'
 import pg from 'pg'
-import {settleNext} from './database.ts'
+import {remoteSpan,finish,shutdownTraces} from '@tp/tracing'
 import {setTimeout as wait} from 'node:timers/promises'
 
 if (!process.env.DATABASE_URL) throw Error('Independent worker requires DATABASE_URL')
@@ -43,7 +43,10 @@ try {
   let retryMs=500
   while(!stopping) {
     try {
-      if (!await settleNext(db)) await wait(500)
+      const start=Date.now()
+      const {rows}=await db.query('SELECT * FROM public.settle_traced_attempt()')
+      if(!rows.length) await wait(500)
+      else finish(remoteSpan('worker.settle',rows[0].parent_context,start))
       retryMs=500
     } catch {
       // The previous transaction may have committed. Claim the next unprocessed
@@ -58,4 +61,5 @@ try {
   shutdown.abort()
   await Promise.all([sweeping,jobs])
   await db.end()
+  await shutdownTraces()
 }

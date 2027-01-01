@@ -3,6 +3,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import type pg from 'pg'
 import {reserve,recordUsage,type Scope} from './database.ts'
 import {scoped} from './access/tenant.ts'
+import {traceParent} from '@tp/tracing'
 
 // The simulator charges fixed INR amounts, in ten-thousandths of a rupee.
 const rates=[{provider:'mock-a',maximum:80000},{provider:'mock-b',maximum:50000}]
@@ -10,7 +11,7 @@ export async function admit(pool:pg.Pool,scope:Scope,requestId:string,index:numb
   const id=randomUUID()
   const {provider,maximum}=rates[index]
   const accepted=await scoped(pool,scope.org,db=>reserve(db,scope,id,maximum,{
-    requestId,provider,rate:'sim-inr-v1',reviewMs:deadlineMs+5000
+    requestId,provider,rate:'sim-inr-v1',reviewMs:deadlineMs+5000,parent:traceParent()
   }),acquired)
   if(!accepted) return
   return {

@@ -34,3 +34,28 @@ test('holds never exceed the cap and duplicate usage settles once',async()=>{
   assert.deepEqual(await totals(),{held:40,spent:3})
   await db.close()
 })
+
+test('worker reads only the settled parent and supports old untraced attempts',async t=>{
+  const db=await database()
+  t.after(()=>db.close())
+  const org=randomUUID(),projectId=randomUUID()
+  const scope={org,projectId}
+  await db.query("INSERT INTO organizations VALUES ($1,'trace')",[org])
+  await db.query("INSERT INTO projects VALUES ($1,$2,'trace')",[org,projectId])
+  await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,100)',[org,projectId])
+  const parent='00-'+'a'.repeat(32)+'-'+'b'.repeat(16)+'-01'
+  const details={requestId:randomUUID(),provider:'mock-a',rate:'sim-inr-v1',reviewMs:5000,parent}
+  await assert.rejects(reserve(db,scope,randomUUID(),10,{...details,parent:'invalid'}),/check constraint/)
+  for(const d of [details,undefined]){
+    const id=randomUUID()
+    assert.ok(await reserve(db,scope,id,10,d))
+    await recordUsage(db,scope,id,4)
+    await db.query('SET ROLE tp_worker')
+    const sql='SELECT * FROM public.settle_traced_attempt()'
+    assert.deepEqual((await db.query(sql)).rows,[{parent_context:d?.parent??null}])
+    assert.deepEqual((await db.query(sql)).rows,[])
+    assert.equal(await settleNext(db),false)
+    await db.query('RESET ROLE')
+  }
+  assert.deepEqual((await db.query('SELECT spent,held FROM budgets')).rows,[{spent:8,held:0}])
+})

@@ -27,6 +27,7 @@ test('runtime database boundary', async t=>{
   await denied('SET ROLE tp_orders')
   if(service==='gateway'){
     await denied('SELECT public.settle_next_attempt()')
+    await denied('SELECT * FROM public.settle_traced_attempt()')
     await denied('SELECT public.purge_expired_demos()')
     const vault=await loadVault(process.env.TP_VAULT_KEY_FILE)
     assert.ok(vault)
