@@ -1,0 +1,15 @@
+groups:
+  - name: token-plus
+    rules:
+      - alert: AdmissionTimeouts
+        expr: sum(increase(tp_admission_rejections_total{reason="admission_timeout"}[2m])) >= 3
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: "Requests expired in admission. Inspect key queue and PostgreSQL acquisition time before raising limits."
+      - alert: ProviderFailures
+        expr: sum by (provider) (increase(tp_provider_attempts_total{outcome="failed"}[2m])) >= 3
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: "Provider {{ $labels.provider }} is failing. Check provider spans, circuit state and backup usage."

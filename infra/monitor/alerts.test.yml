@@ -1,0 +1,34 @@
+rule_files:
+  - /etc/prometheus/alerts.yml
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'tp_admission_rejections_total{reason="admission_timeout"}'
+        values: '0x24 4x30'
+      - series: 'tp_provider_attempts_total{outcome="failed",provider="mock-a"}'
+        values: '0x24 4x30'
+      - series: 'tp_provider_attempts_total{outcome="ok",provider="mock-b"}'
+        values: '0+10x55'
+    alert_rule_test:
+      - eval_time: 2m5s
+        alertname: AdmissionTimeouts
+        exp_alerts: []
+      - eval_time: 2m20s
+        alertname: AdmissionTimeouts
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Requests expired in admission. Inspect key queue and PostgreSQL acquisition time before raising limits."
+      - eval_time: 2m20s
+        alertname: ProviderFailures
+        exp_alerts:
+          - exp_labels: {severity: warning, provider: mock-a}
+            exp_annotations:
+              summary: "Provider mock-a is failing. Check provider spans, circuit state and backup usage."
+      - eval_time: 4m20s
+        alertname: ProviderFailures
+        exp_alerts: []
+      - eval_time: 4m20s
+        alertname: AdmissionTimeouts
+        exp_alerts: []

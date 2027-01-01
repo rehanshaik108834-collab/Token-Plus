@@ -1,6 +1,6 @@
 name: token-plus
 x-app: &app
-  image: token-plus:dev
+  image: ${TP_DEV_IMAGE:-token-plus:dev}
   init: true
 services:
   db:

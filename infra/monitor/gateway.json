@@ -7,6 +7,17 @@
     "to": "now"
   },
   "refresh": "10s",
+  "templating": {
+    "list": [
+      {
+        "name": "traceId",
+        "label": "Trace ID",
+        "type": "textbox",
+        "query": "",
+        "current": {"text": "", "value": ""}
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -33,7 +44,7 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "p95 latency (ms)",
+      "title": "Gateway latency by route (ms)",
       "datasource": {
         "type": "prometheus",
         "uid": "tp"
@@ -48,7 +59,17 @@
         {
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum by (le,route) (rate(tp_gateway_duration_ms_bucket[2m])))",
-          "legendFormat": "{{route}}"
+          "legendFormat": "P95 {{route}}"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.50, sum by (le,route) (rate(tp_gateway_duration_ms_bucket[2m])))",
+          "legendFormat": "P50 {{route}}"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le,route) (rate(tp_gateway_duration_ms_bucket[2m])))",
+          "legendFormat": "P99 {{route}}"
         }
       ]
     },
@@ -94,6 +115,36 @@
           "expr": "up{job=\"token-plus\"}",
           "legendFormat": "gateway"
         }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Admission timeouts in two minutes",
+      "datasource": {"type": "prometheus", "uid": "tp"},
+      "gridPos": {"x": 0, "y": 18, "w": 12, "h": 7},
+      "targets": [
+        {"refId":"A","expr":"sum(increase(tp_admission_rejections_total{reason=\"admission_timeout\"}[2m]))","legendFormat":"Timeouts"}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Failed provider calls in two minutes",
+      "datasource": {"type": "prometheus", "uid": "tp"},
+      "gridPos": {"x": 12, "y": 18, "w": 12, "h": 7},
+      "targets": [
+        {"refId":"A","expr":"sum by (provider) (increase(tp_provider_attempts_total{outcome=\"failed\"}[2m]))","legendFormat":"{{provider}}"}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "traces",
+      "title": "Request trace · enter a Trace ID above",
+      "datasource": {"type": "jaeger", "uid": "tp-traces"},
+      "gridPos": {"x": 0, "y": 25, "w": 24, "h": 14},
+      "targets": [
+        {"refId":"A","queryType":"traceID","query":"$traceId"}
       ]
     }
   ]

@@ -9,3 +9,9 @@ datasources:
     editable: false
     jsonData:
       timeInterval: 5s
+  - name: Token Plus traces
+    type: jaeger
+    uid: tp-traces
+    access: proxy
+    url: http://jaeger:16686
+    editable: false

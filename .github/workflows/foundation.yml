@@ -37,6 +37,18 @@ jobs:
       - run: node scripts/check-demo.mjs
       - name: Verify Keycloak sign-in and workspace access in Chrome
         run: node scripts/check-login.mjs
+      - name: Verify local traces, Grafana dashboard and alert rules
+        env:
+          COMPOSE_PROJECT_NAME: tp-monitor-ci
+          COMPOSE_FILE: compose.yaml:compose.monitor.yaml
+          GATEWAY_PORT: '4220'
+          MOCK_DELAY: '40'
+          DEADLINE_MS: '5000'
+        run: |
+          trap 'docker compose down' EXIT
+          docker compose up --no-build -d --wait --wait-timeout 120
+          docker compose exec -T prometheus promtool test rules /etc/prometheus/alerts.test.yml
+          node scripts/check-monitor.mjs --browser
       - name: Verify two gateways behind HTTPS and restore one replica
         env:
           COMPOSE_PROJECT_NAME: tp-drill10
