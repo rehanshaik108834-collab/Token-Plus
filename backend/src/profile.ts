@@ -8,9 +8,15 @@ export function startProfile(pool:pg.Pool,config:pg.PoolConfig){
     connectionTimeoutMillis:1500,query_timeout:1500})
   const failed=()=>console.warn(JSON.stringify({event:'profile_unavailable'}))
   observer.on('error',failed)
-  let busy=false,last=performance.now()
+  let busy=false,last=performance.now(),lastResource=0
   const interval=setInterval(()=>{
     const now=performance.now()
+    if(now-lastResource>=100){
+      lastResource=now
+      const {user,system}=process.cpuUsage()
+      console.log(JSON.stringify({event:'gateway_resources',at:Date.now(),
+        cpuUs:user+system,rss:process.memoryUsage.rss()}))
+    }
     const lagMs=Math.max(0,Math.round(now-last-25))
     last=now
     const used=pool.totalCount-pool.idleCount
