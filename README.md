@@ -8,6 +8,8 @@ See the [API guide](docs/API.md), [local release rehearsal](docs/RELEASE.md) and
 
 ## Interactive demo
 
+Follow a simulated provider timeout through PostgreSQL, Redis, the backup provider and worker in the [Grafana trace walkthrough](docs/learning/tracing.md). It includes a captured timeline and local verification commands.
+
 Start the [local stack](#try-browser-sign-in) and open the [15-minute demo](http://127.0.0.1:4210/demo). Choose **Primary timeout**, run the request and expand the trace. Check the provider attempts, remaining budget and unresolved charge. The [activity walkthrough](docs/learning/activity.md) also covers the sandbox refund, alerts and optional Grafana dashboard.
 
 ## Try browser sign-in

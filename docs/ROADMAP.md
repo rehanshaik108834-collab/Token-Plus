@@ -85,6 +85,7 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [x] Reproduce proxy 503s with a replica offline and check 600 concurrent survivor probes using least connections
 - [x] [Rotate verification by recently verified organization](learning/fairness.md) and compare quiet and busy tenants under scheduled bursts in both orders
 - [x] [Compare PostgreSQL pools](learning/pools.md) at equal aggregate application limits, inspect plans and verify uncharged admission timeouts
+- [x] [Trace gateway, PostgreSQL, Redis, simulated provider and settlement work](learning/tracing.md) and verify Grafana and Prometheus alerts
 - [ ] Measure sustained tenant latency on a dedicated load host with cold and warm keys. Investigate remaining admission timeouts and upstream resets.
 - [ ] Identify the cause of historical burst 503s if reproduced and reduce queue delays under sustained uncached traffic
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes

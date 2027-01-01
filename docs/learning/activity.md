@@ -28,10 +28,12 @@ The demo accepts an allowlisted `X-Demo-Fault` only with a valid demo key. It ap
 
 ## Local monitoring
 
+The [distributed trace walkthrough](tracing.md) covers Jaeger, the trace panel, P50/P95/P99 metrics, alert thresholds and the browser check. Use a fresh image when adding the monitoring overlay.
+
 From the repository root with the identity stack running, use the following commands. Keep these viewer endpoints on loopback.
 
 ```sh
-docker compose -f compose.yaml -f compose.identity.yaml -f compose.monitor.yaml up -d --wait
+docker compose -f compose.yaml -f compose.identity.yaml -f compose.monitor.yaml up --build -d --wait
 node scripts/check-monitor.mjs
 ```
 

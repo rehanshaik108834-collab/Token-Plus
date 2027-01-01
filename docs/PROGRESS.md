@@ -119,6 +119,10 @@ The [fixed-rate experiment](learning/fairness.md) checked 3,240 measured request
 
 The [pool study](learning/pools.md) compares a single gateway with two replicas sharing ten application connections. Each scaled gateway now defaults to five connections and three simultaneous verification slots. Across 13 trials, 6,151 measured answers completed and 349 timed out before admission. The final two-gateway repeat completed 488/500. All charges reconciled. The extra reservation queue was discarded. Sustained overload remains open.
 
+### Distributed observability
+
+The [monitoring rehearsal](learning/tracing.md) connected one gateway request to both simulated providers and the settlement worker in a 19-span Grafana trace. A cache hit skipped new provider and worker work. The browser displayed the trace, all metric queries returned data, the provider warning fired live, and rule fixtures verified firing and recovery for both warnings. With Jaeger stopped, a stream settled once with no outstanding holds. Export remains optional and local.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

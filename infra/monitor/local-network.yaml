@@ -1,0 +1,6 @@
+# Optional fallback only after checking the subnet is free on your host and VPN.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.231.75.0/24
