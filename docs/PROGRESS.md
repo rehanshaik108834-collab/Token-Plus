@@ -111,6 +111,10 @@ After a CI outage failure, [least-connections routing](learning/scaling.md) pass
 
 The [updated HTTPS benchmark](learning/scale-load.md) measured 6,480 attempts including warm-up. All 6,441 completed answers matched one receipt each, 39 admission timeouts were uncharged and zero holds remained. At 100 concurrent streams, one gateway completed 42.64 and 59.31 answers/s. Two completed 100.28 and 97.02, using roughly twice the gateway CPU. Separate failed batches and proxy changes are recorded with the results. The 15 ms overhead target, sustained fairness and overload reliability remain open.
 
+### Tenant fairness under competing traffic
+
+The [fixed-rate experiment](learning/fairness.md) checked 3,240 measured requests and 120 warm-ups. All settled once with no holds. In four mixed batches per version, quiet tenants' P95 key wait fell from 414–734 ms to 124–242 ms with one gateway. Busy tenants waited longer for first text. Revocation and cancellation tests passed. A separate two-gateway run and 600 survivor probes passed. Scheduling hints are local to each gateway.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.

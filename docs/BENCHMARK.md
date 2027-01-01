@@ -1,5 +1,7 @@
 # Time to first text
 
+See the [tenant fairness measurements](learning/fairness.md) for scheduled bursts, queue wait and first text by traffic group.
+
 See the [one versus two gateway comparison](learning/scale-load.md) for HTTPS throughput, first text, completion times and resource costs under concurrency. That experiment measures end-to-end latency separately from the direct-provider comparison below.
 
 See the [follow-up performance and reliability tests](learning/performance.md) for per-stage measurements and receipt verification. The results below preserve the original rehearsal.
