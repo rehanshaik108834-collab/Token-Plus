@@ -13,7 +13,12 @@ const nodes=compose('ps','-q','gateway').split(/\r?\n/)
 assert.equal(nodes.length,replicas)
 const containers=JSON.parse(docker('inspect',...nodes)).sort((a,b)=>a.Name.localeCompare(b.Name))
 for(const [i,c] of containers.entries()){
-  assert.equal(c.Name,'/tp-drill10-gateway-'+(i+1))
+  // Compose may keep either ordinal after scaling down. The single edge
+  // addresses the service name, while the pair requires both fixed names.
+  if(replicas===1) assert.match(c.Name,/^\/tp-drill10-gateway-[12]$/)
+  else assert.equal(c.Name,'/tp-drill10-gateway-'+(i+1))
+  assert.equal(c.Config.Labels['com.docker.compose.project'],'tp-drill10')
+  assert.equal(c.Config.Labels['com.docker.compose.service'],'gateway')
   assert.equal(c.State.Health.Status,'healthy')
   assert.equal(c.Image,containers[0].Image)
   for(const pair of ['TP_PROFILE=local','MOCK_A=http://mock-a:4101','MOCK_B=http://mock-b:4101','DEADLINE_MS=5000'])
@@ -23,14 +28,20 @@ const ca=compose('exec','-T','edge','cat','/data/caddy/pki/authorities/local/roo
 const since=docker('exec',nodes[0],'date','+%s')
 const client=fileURLToPath(new URL('../backend/tests/scale-load.ts',import.meta.url))
 const fairness=process.argv[3]==='--fairness'
-const countTimeouts=fairness||process.argv[3]==='--count-timeouts'
+const pressure=process.argv[3]==='--pools'
+const capacity=Number(process.env.GATEWAY_DB_POOL_MAX||(replicas===2?5:10))
+if(pressure) for(const c of containers){
+  assert.ok(c.Config.Env.includes('GATEWAY_DB_POOL_MAX='+capacity),'Recreate gateways at selected capacity')
+}
+const countTimeouts=pressure||fairness||process.argv[3]==='--count-timeouts'
 assert.ok(process.argv.length===3||(process.argv.length===4&&countTimeouts))
 const batches=compose('run','--rm','--no-deps','-T','-e','TP_BENCH=tp-drill10',
   '-e','TP_FAIRNESS='+Number(fairness),
+  '-e','TP_PRESSURE='+Number(pressure),
   '-v',client+':/app/backend/tests/scale-load.ts:ro','-e','TP_COUNT_TIMEOUTS='+Number(countTimeouts),
   '-e','TP_EDGE_CA='+Buffer.from(ca).toString('base64'),'gateway','node','--import','tsx',
   'backend/tests/scale-load.ts').split(/\r?\n/).map(line=>JSON.parse(line))
-assert.deepEqual(batches.map(b=>b.label),fairness?['quiet-only','neighbors-1','neighbors-2']:['warmup','10','40','100','quiet','mixed'])
+assert.deepEqual(batches.map(b=>b.label),pressure?['pressure']:fairness?['quiet-only','neighbors-1','neighbors-2']:['warmup','10','40','100','quiet','mixed'])
 await wait(500)
 const logs=containers.map(c=>docker('logs','--since',since,c.Id).split('\n').flatMap(line=>{
   try{return [JSON.parse(line)]}catch{return []}
@@ -45,9 +56,17 @@ for(const {ids,start,end,...batch} of batches){
     const samples=rows.filter(r=>r.at>=start&&r.at<=end)
     const resources=samples.filter(r=>r.event==='gateway_resources')
     const pool=samples.filter(r=>r.event==='pool_sample')
+    const probes=pool.filter(r=>Number.isInteger(r.locked))
+    if(pressure){
+      assert.ok(probes.length)
+      assert.ok(pool.every(r=>r.used<=capacity))
+    }
     const first=resources[0],last=resources.at(-1)
     assert.ok(resources.length>=2&&pool.length,'Too few samples for '+batch.label)
     return {count,timeouts,cores:round((last.cpuUs-first.cpuUs)/(last.at-first.at)/1000),
+      ...(pressure?{capacity,probes:probes.length,lockSamples:probes.filter(r=>r.locked>0).length,
+        peakLocked:Math.max(...probes.map(r=>r.locked)),peakIdleTx:Math.max(...probes.map(r=>r.idle_tx)),
+        peakLagMs:Math.max(...pool.map(r=>r.lagMs))}:{}),
       rssMiB:Math.ceil(Math.max(...resources.map(r=>r.rss))/1048576),
       used:Math.max(...pool.map(r=>r.used)),queued:Math.max(...pool.map(r=>r.queued))}
   })

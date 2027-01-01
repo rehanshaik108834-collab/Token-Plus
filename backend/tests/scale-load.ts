@@ -58,6 +58,7 @@ async function chat(key:string){
 }
 
 async function run(label:string,lanes:number[],cycles:number,scheduled=false){
+  const pressure=label==='pressure'
   const tenants=lanes.map(()=>({org:randomUUID(),project:randomUUID(),key:'',denied:[] as string[],
     results:[] as Awaited<ReturnType<typeof chat>>[],errors:[] as string[]}))
   try{
@@ -87,7 +88,8 @@ async function run(label:string,lanes:number[],cycles:number,scheduled=false){
       // Schedule independently of completion. Each quiet tenant follows the burst.
       const sends=[]
       for(let j=0;j<cycles;j++) for(const [i,t] of tenants.entries()){
-        for(let k=0;k<lanes[i];k++) sends.push(send(t,start+j*2000+(i<4?20:0)))
+        const due=pressure?start+j*2500:start+j*2000+(i<4?20:0)
+        for(let k=0;k<lanes[i];k++) sends.push(send(t,due))
       }
       await Promise.all(sends)
     }else{
@@ -125,6 +127,28 @@ async function run(label:string,lanes:number[],cycles:number,scheduled=false){
         const traces=await Promise.all(tenants.map(t=>scoped(pool,t.org,async db=>
           (await db.query('SELECT events FROM request_history WHERE id=ANY($1::uuid[])',[t.results.map(r=>r.id)])).rows)))
         if(traces.flat().length!==ok.length){await wait(250);continue}
+        if(pressure){
+          // Consecutive milestones from one request keep pool wait distinct
+          // from time using the borrowed connection, including SQL and locks.
+          function stage(from:string,to:string){
+            return latency(traces.flat().map(({events})=>{
+              const steps=events as {event:string;ms:number}[]
+              const end=steps.findIndex(e=>e.event===to)
+              const begin=steps.slice(0,end).reverse().find(e=>e.event===from)
+              assert.ok(end>0&&begin,'missing milestone '+from+' to '+to)
+              return steps[end].ms-begin.ms
+            })).p95
+          }
+          console.log(JSON.stringify({...report,launchLag:latency(lag),stageP95:{
+            keyQueue:stage('admission started','key lookup'),
+            keyPool:stage('key lookup','key connection'),
+            keyTx:stage('key connection','key verified'),
+            admission:stage('admission started','request admitted'),
+            holdPool:stage('Mock A reserving','Mock A connection'),
+            holdTx:stage('Mock A connection','Mock A reserved')
+          }}))
+          return
+        }
         function group(from:number,to:number){
           const group=tenants.slice(from,to)
           const first=group.flatMap(t=>t.results.map(r=>r.first))
@@ -149,7 +173,9 @@ async function run(label:string,lanes:number[],cycles:number,scheduled=false){
 }
 
 try{
-  if(process.env.TP_FAIRNESS==='1'){
+  if(process.env.TP_PRESSURE==='1'){
+    await run('pressure',Array(10).fill(10),5,true)
+  }else if(process.env.TP_FAIRNESS==='1'){
     await run('quiet-only',[1,1,1,1],6,true)
     for(let i=1;i<=2;i++) await run('neighbors-'+i,[1,1,1,1,8,8,8,8,8,8],6,true)
   }else{
