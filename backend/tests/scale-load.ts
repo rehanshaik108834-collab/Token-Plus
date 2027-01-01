@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {request} from 'node:https'
+import {setTimeout as wait} from 'node:timers/promises'
+import pg from 'pg'
+import {issue} from '../src/access/keys.ts'
+import {scoped} from '../src/access/tenant.ts'
+import {runtimeConnection} from '../src/local-logins.ts'
+
+assert.equal(process.env.TP_BENCH,'tp-drill10')
+assert.equal(process.env.TP_LOCAL_SERVICE,'gateway')
+const ca=Buffer.from(process.env.TP_EDGE_CA!,'base64')
+const pool=new pg.Pool(runtimeConnection(process.env.DATABASE_URL!))
+const body=JSON.stringify({model:'support',stream:true,messages:[{role:'user',content:'What is your return policy?'}]})
+const round=(n:number)=>Number(n.toFixed(2))
+function latency(values:number[]){
+  values.sort((a,b)=>a-b)
+  const percentile=(p:number)=>round(values[Math.ceil(p*values.length)-1])
+  return {mean:round(values.reduce((a,b)=>a+b,0)/values.length),p95:percentile(.95),p99:percentile(.99)}
+}
+async function chat(key:string){
+  const start=performance.now()
+  const res=await new Promise<import('node:http').IncomingMessage>((resolve,reject)=>{
+    const req=request({hostname:'edge',servername:'localhost',ca,method:'POST',path:'/v1/chat/completions',
+      signal:AbortSignal.timeout(15000),headers:{Host:'localhost',Authorization:'Bearer '+key,
+        'Cache-Control':'no-store','Content-Type':'application/json'}},resolve)
+    req.on('error',reject)
+    req.end(body)
+  })
+  let first=0,data='',text='',done=false
+  res.setEncoding('utf8')
+  for await(const part of res){
+    data+=part
+    if(res.statusCode!==200) continue
+    const frames=data.split('\n\n')
+    data=frames.pop()!
+    for(const frame of frames){
+      assert.ok(!done&&frame.startsWith('data: '))
+      if(frame==='data: [DONE]'){done=true;continue}
+      const event=JSON.parse(frame.slice(6))
+      assert.equal(event.provider,'Mock A')
+      if(!first&&event.text.trim()) first=performance.now()-start
+      text+=event.text
+    }
+  }
+  const id=res.headers['x-request-id']
+  if(res.statusCode!==200) throw Error('HTTP '+res.statusCode+' '+(data.match(/"error":"([a-z_]+)"/)?.[1]??'unknown'))
+  assert.ok(typeof id==='string'&&first&&text.includes('30 days')&&done&&!data)
+  assert.equal(res.headers['x-faq-cache'],'bypass')
+  return {id,first,full:performance.now()-start}
+}
+
+async function run(label:string,lanes:number[],cycles:number){
+  const tenants=lanes.map(()=>({org:randomUUID(),project:randomUUID(),key:'',
+    results:[] as Awaited<ReturnType<typeof chat>>[],errors:[] as string[]}))
+  try{
+    for(const t of tenants) t.key=await scoped(pool,t.org,async db=>{
+      await db.query("INSERT INTO organizations VALUES ($1,'Scale exercise')",[t.org])
+      await db.query("INSERT INTO projects VALUES ($1,$2,'Synthetic')",[t.org,t.project])
+      await db.query('INSERT INTO budgets(org_id,project,cap) VALUES ($1,$2,5000000)',[t.org,t.project])
+      return (await issue(db,t.org,t.project))!.key
+    })
+    await wait(500)
+    const start=Date.now()
+    await Promise.all(tenants.flatMap((t,i)=>Array.from({length:lanes[i]},async()=>{
+      for(let j=0;j<cycles;j++){
+        try{t.results.push(await chat(t.key))}
+        catch(error){t.errors.push(error instanceof Error?error.message:'unknown')}
+      }
+    })))
+    const end=Date.now()
+    const ok=tenants.flatMap(t=>t.results),errors=tenants.flatMap(t=>t.errors)
+    const ids=ok.map(r=>r.id)
+    if(errors.length){
+      console.error(label,{failed:errors.length,total:errors.length+ok.length,examples:[...new Set(errors)].slice(0,3)})
+      throw Error('failed streams')
+    }
+    console.log(JSON.stringify({label,start,end,ids,rps:round(ok.length*1000/(end-start)),
+      errors:errors.length,
+      first:latency(ok.map(r=>r.first)),full:latency(ok.map(r=>r.full)),
+      tenantP95:tenants.map(t=>latency(t.results.map(r=>r.first)).p95)}))
+    assert.equal(new Set(ids).size,cycles*lanes.reduce((a,b)=>a+b))
+    for(let poll=0;poll<80;poll++){
+      const settled=await Promise.all(tenants.map((t,i)=>scoped(pool,t.org,async db=>{
+        const each=cycles*lanes[i]
+        const {rows}=await db.query('SELECT request_id,provider,processed,actual FROM attempts')
+        const b=(await db.query('SELECT spent,held FROM budgets')).rows[0]
+        if(rows.length!==each||b.held||b.spent!==each*30000) return false
+        assert.deepEqual(rows.map(r=>r.request_id).sort(),t.results.map(r=>r.id).sort())
+        return rows.every(r=>r.provider==='mock-a'&&r.actual===30000&&r.processed)
+      })))
+      if(settled.every(Boolean)) return
+      await wait(250)
+    }
+    assert.fail('unsettled or mismatched ledger')
+  }finally{
+    for(const t of tenants) if(t.key) await scoped(pool,t.org,db=>db.query('DELETE FROM organizations WHERE org_id=$1',[t.org]))
+  }
+}
+
+try{
+  await run('warmup',Array(10).fill(4),2)
+  for(const concurrency of [10,40,100]) await run(String(concurrency),Array(10).fill(concurrency/10),400/concurrency)
+  await run('quiet',Array(4).fill(1),5)
+  await run('mixed',[1,1,1,1,10,10,10,10,10,10],5)
+}finally{await pool.end()}
