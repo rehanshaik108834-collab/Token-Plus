@@ -5,7 +5,10 @@ import {readOrder,submission,mcp,type Tools} from '../../../packages/contracts/s
 export function orders(pool:pg.Pool,tokens:{gateway:string;worker:string},fail=()=>false){
   const app=express()
   app.use(express.json({limit:'16kb'}))
-  app.get('/ready',async(_,res)=>{await pool.query('SELECT id FROM store.orders LIMIT 0');res.json({ready:true})})
+  app.get('/ready',async(_,res)=>{
+    const ready=await pool.query('SELECT id FROM store.orders LIMIT 0').then(()=>true,()=>false)
+    res.status(ready?200:503).json({ready})
+  })
   app.post('/mcp',async(req,res)=>{
     const auth=req.get('authorization')
     const worker=auth==='Bearer '+tokens.worker
