@@ -24,7 +24,7 @@ node scripts/check-edge.mjs
 
 Stop on any nonzero exit. The migration container must exit successfully before serving traffic. Caddy may take a few seconds to issue a local certificate. The HTTPS test trusts its local CA for that process only. It checks readiness, private paths, missing credentials, incremental text and backup routing. To present the UI, use the [local browser demo](learning/activity.md) or a dedicated browser profile that trusts the rehearsal CA. See the [API guide](API.md).
 
-Only Caddy publishes ports. It can reach the gateway on ingress. The gateway and worker use the tools network for orders. Orders has a separate path to PostgreSQL. The simulators share only the providers network with the gateway. Internal networks limit reachability, while database roles and tool authorization still enforce access. The local stack uses test credentials and proxy-wide demo creation limits. Keep it private.
+Only Caddy publishes ports. It can reach the gateway on ingress. The gateway and worker use the tools network for orders. Orders has a separate path to PostgreSQL. The simulators share only the providers network with the gateway and the billing worker. Internal networks limit reachability, while database roles and tool authorization still enforce access. The local stack uses test credentials and proxy-wide demo creation limits. Keep it private.
 
 ## Optional two-gateway exercise
 

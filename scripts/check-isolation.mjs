@@ -4,7 +4,7 @@ assert.equal(process.env.COMPOSE_PROJECT_NAME,'tp-drill10')
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8'}).trim()
 const networks={
   edge:['public','ingress'],gateway:['ingress','data','tools','providers'],
-  db:['data','ledger'],redis:['data'],orders:['tools','ledger'],worker:['tools','data'],
+  db:['data','ledger'],redis:['data'],orders:['tools','ledger'],worker:['tools','data','providers'],
   'mock-a':['providers'],'mock-b':['providers']
 }
 const prefix='tp-drill10_'

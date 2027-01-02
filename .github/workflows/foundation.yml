@@ -59,6 +59,10 @@ jobs:
         run: |
           trap 'docker compose down' EXIT
           docker compose up --no-build -d --wait --wait-timeout 120
+          docker compose stop worker
+          docker compose run --rm --no-deps migrate node --import tsx --test backend/tests/reconcile.integration.ts
+          docker compose start worker
+          node scripts/check-reconciliation.mjs
           node scripts/check-resilience.mjs
       - name: Verify two gateways behind HTTPS and restore one replica
         env:

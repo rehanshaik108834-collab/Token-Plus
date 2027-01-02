@@ -28,7 +28,7 @@ services:
     networks: [tools, ledger]
   worker:
     <<: *runtime
-    networks: [tools, data]
+    networks: [tools, data, providers]
   mock-a:
     <<: *runtime
     networks: [providers]
