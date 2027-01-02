@@ -32,13 +32,19 @@ Use an OIDC access token for management. [Sign in and assign roles](learning/ten
 | Keys | GET or POST P/keys, POST P/keys/:id/rotate or P/keys/:id/revoke |
 | Credentials | GET, PUT or DELETE O/providers/:provider |
 | Credential history | GET O/security-events (owner or auditor). Optional positive bigint string `before`. Returns `{events,next}` with up to 50 rows. |
-| Spending | GET or PUT P/budget, POST P/budget/attempts/:attempt/resolve |
+| Spending | GET or PUT P/budget, POST P/budget/attempts/:attempt/resolve or P/budget/attempts/:attempt/retry |
 | FAQ and activity | GET or PUT P/faq, GET P/activity |
 | Agent and approvals | GET P/runs, GET P/refunds, POST P/refunds/:operation |
 
 Key creation, rotation and provider saves share [30 successful writes per minute](learning/security.md) per organization and actor. A full window returns HTTP 429 with `credential_write_limit`. Revocations and provider removal remain available. Expired keys cannot be rotated.
 
 See [management validation and roles](../backend/src/access/routes.ts), [refund examples](learning/refunds.md) and [Nutrivo integration](learning/nutrivo.md). The data API uses scoped project keys. POST `/meals/drafts` requires a meals key. Live provider calls remain disabled.
+
+## Receipt review
+
+GET `P/budget` returns the oldest 50 due holds under `pending`. Each includes `state` (queued, checking, dead_letter or manual), `checks`, `lastError`, `nextCheck` and `overdue`. While checking, `nextCheck` is the lease expiry. An owner can POST `{}` to `P/budget/attempts/:attempt/retry` after three failed checks. Success returns `{"queued":true}`. A second request before exhaustion returns 409. Retrying only requests billing evidence.
+
+To record a confirmed amount, an owner can POST `{"actual":30000,"evidence":"receipt-42"}` to `P/budget/attempts/:attempt/resolve`. The amount is in units of ₹0.0001 and cannot exceed the hold. The worker settles the recorded charge asynchronously. See [receipt recovery](learning/reconciliation.md).
 
 ## Failures
 

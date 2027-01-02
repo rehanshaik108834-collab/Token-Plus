@@ -131,6 +131,10 @@ The [credential tests](learning/security.md) verified isolated history for owner
 
 The [local recovery drill](learning/resilience.md) exposed an orders crash during PostgreSQL shutdown. After the fix, both gateway and orders recovered without process restarts. Redis downtime blocked new work while an active stream finished. A pending receipt survived database restart and settled once. Across six simulated attempts, ₹9 settled and ₹21 stayed reserved for three missing receipts. At a ₹30 cap the next request returned 402 without another attempt. Refund recovery tests also passed.
 
+### Automated receipt recovery
+
+The [reconciliation drill](learning/reconciliation.md) recovered a missing ₹3 simulated receipt from an ₹8 hold with one provider attempt and one settlement. PostgreSQL tests verified competing workers, expired claims, invalid evidence, backoff, exhausted checks, overdue warnings and owner decisions that race a lookup. Chrome verified that both users saw the overdue hold while only the owner could retry and record confirmed zero usage. Release isolation passed with one and two gateways. Live billing evidence and external paging remain unverified.
+
 ## Next milestone
 
 The historical 503s remain unexplained. Tune provisional overload limits with sustained uncached traffic and per-tenant latency on a dedicated host. Public hosting is deferred by request. Off-host verification remains open. Paid dispatch remains disabled. Phases 1 and 6 still need live account verification.
