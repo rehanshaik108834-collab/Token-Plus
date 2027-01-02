@@ -40,12 +40,12 @@ export async function reserveStream(redis:ReturnType<typeof createClient>,scope:
 }
 
 export function chatLimit(redis:ReturnType<typeof createClient>|null,requests=60,tokens=6000,concurrency=20){
-  return async (scope:Project,id:string,content:string,deadlineMs:number,publicReader=false,output=32)=>{
+  return async (scope:Project,id:string,content:string,deadlineMs:number,publicReader=false,output=32,input?:number)=>{
     if(!redis?.isReady) throw Error('Redis unavailable')
     const key=counterKey(scope),active=key+(publicReader?':faq-readers':':active')
     // A simulator token is a whitespace-delimited word. Allow the route output ceiling
     // on each of at most two attempts. Charge the ceiling for the full window.
-    const ceiling=2*(content.trim().split(/\s+/).length+output)
+    const ceiling=2*((input??content.trim().split(/\s+/).length)+output)
     const result=await timed('redis.limits',()=>redis.eval(acquire,{
       keys:[key,key+':tokens',active],
       arguments:[requests,tokens,publicReader?60:concurrency,ceiling,deadlineMs+1000,id].map(String)

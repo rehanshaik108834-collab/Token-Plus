@@ -15,7 +15,7 @@ import {scoped,directory} from './tenant.ts'
 import {VerificationLanes,type admission,type AdmissionQueue} from './admission.ts'
 import type {Identity,Verify} from './identity.ts'
 
-export type Access = { orders?:Tool; pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
+export type Access = { providerTransport?:import('../routing/provider-chat.ts').Transport; orders?:Tool; pool:pg.Pool; redis?:ReturnType<typeof createClient>; vault?:Vault; allowChat:ReturnType<typeof chatLimit>; verify?:Verify; bootstrap?:string; allowDemo?:(ip:string)=>Promise<boolean> }
 const name=z.string().trim().min(1).max(80)
 const invitation=z.strictObject({
   subject:z.string().min(1).max(255),

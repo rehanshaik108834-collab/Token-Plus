@@ -22,13 +22,15 @@ export async function activity(db:pg.PoolClient,access:Access,org:string,project
     GROUP BY provider`,args)).rows
   const history=(await db.query(`SELECT h.id,h.trace,h.recorded,h.route,h.cache,h.outcome,h.elapsed,h.status,h.events,h.fault,
     COALESCE((SELECT json_agg(json_build_object('provider',provider,'actual',actual,'maximum',maximum,
-      'settled',processed,'id',a.id) ORDER BY created_at) FROM attempts a
+      'settled',processed,'id',a.id,'inputTokens',a.input_tokens,'outputTokens',a.output_tokens,
+      'rateVersion',a.rate_version) ORDER BY created_at) FROM attempts a
       WHERE (a.org_id,a.project,a.request_id)=(h.org_id,h.project,h.id)), '[]') attempts
     FROM request_history h WHERE org_id=$1 AND project=$2
     AND ($3::text='' OR h.id=$4::uuid OR h.trace=$3)
     ORDER BY recorded DESC LIMIT 30`,[...args,query.data,z.uuid().safeParse(query.data).success?query.data:null])).rows
-  const routes=await Promise.all(['mock-a','mock-b'].map(async(provider,i)=>{
-    const data=await access.redis?.hGetAll('tp:circuit:v1:'+org+':mock-'+i).catch(()=>undefined)
+  const names=['mock-a','mock-b',...['groq','gemini'].filter(name=>providers.some(p=>p.provider===name))]
+  const routes=await Promise.all(names.map(async(provider,i)=>{
+    const data=await access.redis?.hGetAll('tp:circuit:v1:'+org+':'+(i<2?'mock-'+i:provider)).catch(()=>undefined)
     const health=!data?'unknown':!data.epoch?'idle':data.until?
       Number(data.until)>Date.now()?'paused or probing':'probe due':data.errors?'degraded':'available'
     return {provider,calls:0,spent:0,missing:0,...providers.find(p=>p.provider===provider),health}

@@ -49,8 +49,8 @@ export function retryDelay(header:string|null,now=Date.now()){
   return Number.isNaN(ms)?5000:Math.min(3600000,Math.max(1000,ms))
 }
 
-export async function permit(redis:Redis,org:string,index:number,deadlineMs:number){
-  const keys=['tp:circuit:v1:'+org+':mock-'+index]
+export async function permit(redis:Redis,org:string,index:number|'groq'|'gemini',deadlineMs:number){
+  const keys=['tp:circuit:v1:'+org+':'+(typeof index==='number'?'mock-'+index:index)]
   const epoch=await timed('redis.circuit',()=>redis.eval(acquire,{keys,arguments:[randomUUID(),String(deadlineMs+1000)]}))
   if(typeof epoch!=='string') return
   return (result:Outcome)=>redis.eval(report,{keys,arguments:[epoch,String(result),randomUUID()]})

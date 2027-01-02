@@ -9,7 +9,10 @@ import { randomUUID } from 'node:crypto'
 import { management, Denied, type Access } from './access/routes.ts'
 import {admission} from './access/admission.ts'
 
-// Chat stays on simulators. Provider secrets belong only to the management API.
+import {estimatedInput,providerChat} from './routing/provider-chat.ts'
+import {limits} from './routing/contracts.ts'
+
+// Only the isolated HTTP fixture injects providerTransport. Default deployments use simulators.
 export function gateway(providers: [string, string], deadlineMs = 5000, ready = async () => true, access?:Access, gates=admission()) {
   const app = express()
   app.disable('x-powered-by')
@@ -44,13 +47,16 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
       if(!['timeout','interrupt','missing','outage','busy'].includes(fault)) throw new Denied(400,'invalid_fault')
       res.locals.fault=fault
     }
-    const shared=!!(!fault&&access?.redis&&safe.eligible&&scope.shareFaq&&
+    const useProvider=!!access?.providerTransport&&!scope.demo
+    if(useProvider&&estimatedInput(safe.body)>limits.input) throw new Denied(400,'prompt_too_large')
+    const shared=!!(!useProvider&&!fault&&access?.redis&&safe.eligible&&scope.shareFaq&&
       !/no-cache|no-store/i.test(req.get('cache-control')??''))
     const end = res.locals.deadline??Date.now()+deadlineMs
     const call={providers,access,scope,id,end,deadlineMs,shared,fault,step:res.locals.step,...safe}
     if(access){
       call.step('limits started')
-      const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs,shared).catch(()=>{
+      const allowed=await access.allowChat(res.locals.scope,id,parsed.data.messages[0].content,deadlineMs,shared,
+        useProvider?limits.output:32,useProvider?estimatedInput(safe.body):undefined).catch(()=>{
         throw new Denied(503,'traffic_check_unavailable')
       })
       call.step('limits checked')
@@ -72,7 +78,8 @@ export function gateway(providers: [string, string], deadlineMs = 5000, ready = 
     const disconnect=new AbortController()
     res.once('close',()=>disconnect.abort())
     try{
-      await dispatch(call,disconnect.signal,(data,n,signal)=>send(res,data,n,signal))
+      if(useProvider&&access) await providerChat({...call,access},disconnect.signal,(data,n,signal)=>send(res,data,n,signal))
+      else await dispatch(call,disconnect.signal,(data,n,signal)=>send(res,data,n,signal))
     }catch(error){
       if(!res.headersSent&&!res.destroyed) throw error
     }

@@ -9,8 +9,9 @@ import {scoped} from './access/tenant.ts'
 const log=pino({base:null,timestamp:false},{write:line=>console.log(line.trimEnd())})
 let meter=new MeterProvider({})
 let attempts=meter.getMeter('token-plus').createCounter('tp_provider_attempts')
-export function providerAttempt(index:number,failed:boolean){
-  attempts.add(1,{provider:index?'mock-b':'mock-a',outcome:failed?'failed':'ok'})
+export function providerAttempt(index:number|'groq'|'gemini',failed:boolean){
+  const provider=typeof index==='number'?(index?'mock-b':'mock-a'):index
+  attempts.add(1,{provider,outcome:failed?'failed':'ok'})
 }
 export function startMetrics(){
   meter=new MeterProvider({readers:[new PrometheusExporter({port:9464,host:'0.0.0.0'})]})
