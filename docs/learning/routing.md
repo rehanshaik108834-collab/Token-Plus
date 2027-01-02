@@ -27,4 +27,6 @@ docker compose run --rm --no-deps gateway node --import tsx --test backend/tests
 
 The [integration exercise](../../backend/tests/routing.integration.ts) uses two gateway processes, two organizations, a controlled local HTTP server, Redis, PostgreSQL and the settlement worker. It checks the provider call counts and final balances. A separate race makes 16 simultaneous requests for a recovery lease.
 
+See the [Phase 11 HTTP rehearsal](provider-http.md) for BYOK, timeout handling and token settlement through a local provider transport.
+
 The [offline contract tests](../../backend/tests/contracts.test.ts) feed synthetic event data to [request builders and decoders](../../backend/src/routing/contracts.ts) based on the [Groq reference](https://console.groq.com/docs/api-reference) and [Gemini reference](https://ai.google.dev/api/generate-content). They check visible text, terminal events and token summaries, including Gemini thought tokens. The 256-token setting is a fixture choice. These helpers have no network transport and do not price or dispatch live traffic. Real provider behavior and billing remain [unverified](../integration-review.md).

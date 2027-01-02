@@ -1,6 +1,6 @@
 # Progress
 
-Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1, 6 and 10). See the [roadmap](ROADMAP.md) for task status.
+Seven complete phases (2 through 5 and 7 through 9) and four partial phases (1, 6, 10 and 11). See the [roadmap](ROADMAP.md) for task status.
 
 | Phase | Evidence | Remaining check |
 |---|---|---|
@@ -14,6 +14,7 @@ Seven complete phases (2 through 5 and 7 through 9) and three partial phases (1,
 | 8 | [Complete · Local Nutrivo integration](learning/nutrivo.md) | Separate client branch for review. Live models remain deferred |
 | 9 | [Complete · Console and local demo](learning/activity.md) | Local monitoring verified. Public hosting remains in Phase 10 |
 | 10 | [Partial · Local release rehearsal](RELEASE.md) | Uncached bursts, off-host recovery and public hosting |
+| 11 | [Partial · Provider HTTP integration](learning/provider-http.md) | Live transport, pricing, eligibility and provider verification |
 
 ## Phase 2 evidence
 
@@ -134,6 +135,10 @@ The [local recovery drill](learning/resilience.md) exposed an orders crash durin
 ### Automated receipt recovery
 
 The [reconciliation drill](learning/reconciliation.md) recovered a missing ₹3 simulated receipt from an ₹8 hold with one provider attempt and one settlement. PostgreSQL tests verified competing workers, expired claims, invalid evidence, backoff, exhausted checks, overdue warnings and owner decisions that race a lookup. Chrome verified that both users saw the overdue hold while only the owner could retry and record confirmed zero usage. Release isolation passed with one and two gateways. Live billing evidence and external paging remain unverified.
+
+## Phase 11 evidence
+
+The [support chat rehearsal](learning/provider-http.md) used two provider formats on a loopback server, synthetic credentials, PostgreSQL, Redis and the settlement worker. One Groq success followed by a silent timeout and a Gemini success settled 71 test units and kept 4,864 held. A partial response prevented fallback. A tight cap prevented the second dispatch. TypeScript, 28 unit tests and the provider, membership, routing and budget integration suites passed locally. Normal deployments still use the simulators.
 
 ## Next milestone
 

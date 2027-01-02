@@ -95,3 +95,12 @@ See [progress](PROGRESS.md) for evidence. A checked item means its stated scope 
 - [ ] Verify off-host recovery and reconcile outstanding operations before resuming writes
 - [ ] Verify hosting eligibility, region, capacity, network rules, cold starts and public HTTPS from another network
 - [ ] Publish the verified hosted deployment walkthrough
+
+## 11. Groq and Gemini integration
+
+- [x] Build provider-specific requests, normalize streamed text and validate cumulative usage
+- [x] [Run local HTTP fixtures](learning/provider-http.md) with tenant BYOK, masked input and separate circuit state
+- [x] Record token counts and synthetic rate versions with separate worst-case fixture holds
+- [x] Test silent timeout, interrupted streams, provider throttling and insufficient fallback funds
+- [ ] Verify account-specific pricing, token ceilings and eligibility before adding a live dispatch path
+- [ ] Verify authorized live streams, failover and invoice reconciliation

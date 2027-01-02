@@ -88,9 +88,9 @@ pnpm --filter @tp/frontend build
 | backend | Express gateway, budget statements and settlement worker |
 | packages/contracts | Public input validation |
 | services/mock-provider | Simulated streaming responses |
-| services/orders | Reserved workspace for the sandbox order service |
+| services/orders | Sandbox order lookup, refund processing and receipt history |
 | tests | Integration checks |
 
 ## Next checks
 
-See the [integration review](docs/integration-review.md). Live routing, tenant access, gateway budget wiring, Redis rate limiting, order approvals, Nutrivo changes, deployment and benchmarks are pending. Never commit provider keys or real customer records.
+The [Groq and Gemini HTTP rehearsal](docs/learning/provider-http.md) uses synthetic keys and local response fixtures. The [integration review](docs/integration-review.md) lists the account checks needed before enabling real traffic. Public hosting, off-host recovery and sustained load testing remain open. Never commit provider keys or real customer records.
