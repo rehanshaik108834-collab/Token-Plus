@@ -310,9 +310,13 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
     const {rows}=await db.query(`SELECT cap,held,spent,cap-held-spent AS available
       FROM budgets WHERE org_id=$1 AND project=$2`,[org,project])
     if(!rows.length) throw new Denied(404,'budget_missing')
-    const pending=await db.query(`SELECT id,request_id AS "requestId",provider,maximum,created_at AS "createdAt"
+    const pending=await db.query(`SELECT id,request_id AS "requestId",provider,maximum,created_at AS "createdAt",
+      checks,check_error AS "lastError",check_after AS "nextCheck",review_after<=now()-interval '5 minutes' AS overdue,
+      CASE WHEN billing_ref IS NULL OR rate_version IS DISTINCT FROM 'sim-inr-v1' THEN 'manual'
+        WHEN checks=3 THEN 'dead_letter' WHEN claim IS NOT NULL AND check_after>now() THEN 'checking'
+        ELSE 'queued' END AS state
       FROM attempts WHERE org_id=$1 AND project=$2 AND actual IS NULL AND review_after<=now()
-      ORDER BY review_after LIMIT 50`,[org,project])
+      ORDER BY review_after,id LIMIT 50`,[org,project])
     return {...rows[0],unitsPerINR:10000,pending:pending.rows}
   }))
   routes.put(budget,action(owner,async({db,org,params,body})=>{
@@ -322,6 +326,14 @@ export function management(access:Access,external:ReturnType<typeof Router>,dead
       AND spent+held<=$3`,[org,project,cap])
     if(!result.rowCount) throw new Denied(409,'cap_unavailable')
     return {cap}
+  }))
+  routes.post(budget+'/attempts/:attempt/retry',action(owner,async({db,org,actor,params})=>{
+    const changed=await db.query(`UPDATE attempts SET checks=0,check_error=NULL,check_after=now(),
+      claim=NULL,requeued_by=$4 WHERE org_id=$1 AND project=$2 AND id=$3 AND actual IS NULL
+      AND checks=3 AND billing_ref IS NOT NULL AND rate_version='sim-inr-v1'`,
+      [org,parse(z.uuid(),params.project),parse(z.uuid(),params.attempt),JSON.stringify([actor.issuer,actor.subject])])
+    if(!changed.rowCount) throw new Denied(409,'retry_unavailable')
+    return {queued:true}
   }))
   routes.post(budget+'/attempts/:attempt/resolve',action(owner,async({db,org,actor,params,body})=>{
     const project=parse(z.uuid(),params.project)

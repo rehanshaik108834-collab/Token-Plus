@@ -8,8 +8,11 @@ import {execFileSync} from 'node:child_process'
 const realm=JSON.parse(readFileSync(new URL('../backend/local/token-plus-realm.json',import.meta.url),'utf8'))
 const consoleUrl='http://127.0.0.1:4210/console'
 for(let i=0;i<90;i++){
+  // Keep Node alive while Docker accepts the connection before Keycloak is ready.
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),2000)
   const ready=await fetch('http://127.0.0.1:4280/realms/token-plus/.well-known/openid-configuration',
-    {signal:AbortSignal.timeout(2000)}).then(r=>r.ok).catch(()=>false)
+    {signal:controller.signal}).then(r=>r.ok).catch(()=>false).finally(()=>clearTimeout(timer))
   if(ready) break
   if(i===89) throw Error('Local identity provider did not become ready')
   await new Promise(resolve=>setTimeout(resolve,1500))
@@ -147,6 +150,28 @@ try {
   assert.equal(await owner.getByTestId('budget-available').innerText(),'₹5')
   assert.equal(await owner.getByTestId('budget-held').innerText(),'₹0')
   console.log('Browser cap INR 11, meal and chat settled INR 6, next attempt denied')
+  // A synthetic backup hold with three exhausted receipt checks.
+  execFileSync('docker',['compose','exec','-T','db','psql','-U','demo','-d','tokenplus','-v','ON_ERROR_STOP=1','-c',
+    `WITH held AS (UPDATE budgets SET held=held+50000 WHERE org_id='${organization}' RETURNING org_id,project)
+     INSERT INTO attempts(org_id,project,id,request_id,provider,rate_version,maximum,review_after,checks,check_error)
+     SELECT org_id,project,gen_random_uuid(),gen_random_uuid(),'mock-b','sim-inr-v1',50000,
+       now()-interval '6 minutes',3,'missing' FROM held`])
+  for(const page of [owner,again]){
+    await page.getByText('Refresh budget').click()
+    await page.getByText(/Needs review.*Overdue/).waitFor()
+  }
+  assert.equal(await again.getByText('Retry receipt lookup').count(),0)
+  assert.equal(await again.getByText('Record charge').count(),0)
+  const queued=owner.waitForResponse(r=>r.url().endsWith('/retry')&&r.status()===200)
+  await owner.getByText('Retry receipt lookup').click()
+  await queued
+  await owner.getByText(/Waiting for receipt|Checking receipt/).waitFor()
+  await owner.getByLabel('Confirmed rupees').fill('0')
+  await owner.getByLabel('Provider receipt ID').fill('zero-receipt-test')
+  owner.once('dialog',dialog=>dialog.accept())
+  await owner.getByText('Record charge').click()
+  await owner.getByText('Missing usage reports').waitFor({state:'hidden'})
+  console.log('Developer saw the overdue hold. Owner requeued it and recorded confirmed zero usage.')
   assert.equal(await again.getByText('Provider credentials').count(),0)
   await owner.getByLabel('Developer account ID').fill(subject)
   await owner.getByLabel('Permission').selectOption('remove')

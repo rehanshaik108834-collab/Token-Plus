@@ -200,6 +200,7 @@ function Workspace({m,run,submit}:{m:Membership;run:(task:()=>Promise<void>)=>Pr
 
 type Balance={cap:number;held:number;spent:number;available:number;pending:{
   id:string;provider:string;maximum:number;requestId:string;createdAt:string
+  state:'queued'|'checking'|'dead_letter'|'manual';checks:number;lastError:string|null;overdue:boolean
 }[]}
 const money=(units:number)=>'₹'+(units/10000).toLocaleString('en-IN',{maximumFractionDigits:4})
 const units=(amount:FormDataEntryValue|null)=>Math.round(Number(amount)*10000)
@@ -235,6 +236,12 @@ function Budget({path,owner,run,submit}:{path:string;owner:boolean;run:(task:()=
       {balance.pending.map(a=><div key={a.id}>
         <strong>{a.provider} · {money(a.maximum)} held</strong>
         <code>Request {a.requestId} · {new Date(a.createdAt).toLocaleString()}</code>
+        <p>{a.state==='dead_letter'?'Needs review':a.state==='manual'?'Manual review':a.state==='checking'?'Checking receipt':'Waiting for receipt'}
+          {' · '+a.checks+' checks'}{a.lastError&&' · '+a.lastError}{a.overdue&&' · Overdue'}</p>
+        {owner&&a.state==='dead_letter'&&<button className="quiet" onClick={()=>run(async()=>{
+          await api(path+'/attempts/'+a.id+'/retry',{})
+          await reload()
+        })}>Retry receipt lookup</button>}
         {owner&&<form onSubmit={submit(async f=>{
           const actual=units(f.get('amount'))
           if(!confirm('Record a final charge of '+money(actual)+' for this attempt?')) return
