@@ -2,14 +2,16 @@ import {z} from 'zod'
 import type {Chat} from '@tp/contracts'
 import type {Provider} from '../access/vault.ts'
 
-// Offline protocol boundary only. No transport, credential lookup or price assumptions.
+// Protocol boundary. The fixture catalog is independent of live account prices.
+export const models={groq:'openai/gpt-oss-20b',gemini:'gemini-3.1-flash-lite'} as const
+export const limits={input:4096,output:256} as const
 export function requestBody(provider:Provider,masked:Chat){
   if(provider==='groq') return {
-    model:'openai/gpt-oss-20b',messages:masked.messages,stream:true,max_completion_tokens:256
+    model:models.groq,messages:masked.messages,stream:true,max_completion_tokens:limits.output
   }
   return {
     contents:[{role:'user',parts:[{text:masked.messages[0].content}]}],
-    generationConfig:{maxOutputTokens:256,candidateCount:1}
+    generationConfig:{maxOutputTokens:limits.output,candidateCount:1}
   }
 }
 const count=z.number().int().nonnegative()
@@ -72,7 +74,7 @@ export function decoder(provider:Provider){
     finish(){
       if(invalid||!stopped||!visible||(provider==='groq'&&!done)) throw Error('Incomplete provider stream')
       done=true
-      if(!usage||!usage.output||usage.input+usage.output!==usage.total||usage.output>256)
+      if(!usage||!usage.output||usage.input+usage.output!==usage.total||usage.output>limits.output)
         throw Error('Usage needs review')
       return usage
     }
